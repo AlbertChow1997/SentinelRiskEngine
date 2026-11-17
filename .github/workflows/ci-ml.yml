@@ -1,0 +1,53 @@
+name: ci-ml
+
+on:
+  pull_request:
+    paths:
+      - "ml-scorer/**"
+      - "contracts/openapi-ml-scorer-v1.yaml"
+      - ".github/workflows/ci-ml.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ml-scorer/**"
+      - "contracts/openapi-ml-scorer-v1.yaml"
+      - ".github/workflows/ci-ml.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ml-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: ml-scorer
+
+jobs:
+  checks:
+    name: Lint, type-check and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # setup-uv publishes no floating major tag, so the exact version is pinned (Dependabot bumps it).
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version-file: ml-scorer/pyproject.toml
+          working-directory: ml-scorer
+          enable-cache: true
+
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy .
+      # Tests read ../contracts/openapi-ml-scorer-v1.yaml, so the contract is checked on every run.
+      - run: uv run pytest
+
+  image:
+    name: Build linux/arm64 image
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build --platform linux/arm64 -t ml-scorer:ci .
