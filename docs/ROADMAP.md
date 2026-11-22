@@ -108,7 +108,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-122 | `/sample`: scenario player on a bundled mock dataset | M3 | To do |
 | RISK-31 … RISK-38 | Analyst app pages (`DESIGN.md` §8.6), mapped onto the new routes | M1 | To do |
 | RISK-90 … RISK-94 | Payments UI (`DESIGN.md` §8.7) | M2 | To do |
-| RISK-123 | `/pricing` (tiers, fee calculator, FAQ) and `/about` | M3 | To do |
+| RISK-123 | `/pricing` (tiers, fee calculator, FAQ) and `/about` | M3 | In review |
 | RISK-124 | Login and sign-up with PKCE, protected routes, `returnTo`, avatar menu | M3 | To do |
 | RISK-125 | `/product`: merchant area (payments, API keys) and analyst area (review queue) | M3 | To do |
 | RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | To do |
