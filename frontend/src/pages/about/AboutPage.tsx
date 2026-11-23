@@ -8,10 +8,10 @@ interface Member {
   role: string
   owns: string[]
   github: string
+  linkedin: string
 }
 
-// Roles and areas from the repository's ownership table. LinkedIn links are added once each
-// member provides one.
+// Roles and areas from the repository's ownership table.
 const team: Member[] = [
   {
     name: 'Jiawei Zhou',
@@ -19,6 +19,7 @@ const team: Member[] = [
     role: 'Tech lead',
     owns: ['Risk engine', 'Payment gateway', 'Infrastructure and CI/CD', 'Releases'],
     github: 'AlbertChow1997',
+    linkedin: 'albertchowie',
   },
   {
     name: 'Jiajun Xiao',
@@ -26,6 +27,7 @@ const team: Member[] = [
     role: 'Frontend engineer',
     owns: ['Website and web app', 'Design system', 'Accessibility'],
     github: 'jiajunxiao-work',
+    linkedin: 'jiajun-work',
   },
   {
     name: 'Zheng Liu',
@@ -33,6 +35,7 @@ const team: Member[] = [
     role: 'Machine learning engineer',
     owns: ['ML scorer', 'Model training and evaluation', 'LLM insights (proposed)'],
     github: 'zliu-59',
+    linkedin: 'laura-liu-8bb530364',
   },
 ]
 
@@ -85,7 +88,15 @@ export function AboutPage() {
                 >
                   GitHub
                 </a>
-                <span className="text-muted-foreground">LinkedIn coming soon</span>
+                <a
+                  href={`https://www.linkedin.com/in/${member.linkedin}/`}
+                  aria-label={`LinkedIn profile of ${member.name} (opens in a new tab)`}
+                  className="font-medium underline underline-offset-4"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  LinkedIn
+                </a>
               </div>
             </li>
           ))}

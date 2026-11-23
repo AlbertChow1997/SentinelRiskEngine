@@ -4,18 +4,21 @@ import { expectNoAxeViolations } from '@/test/axe'
 import { renderRoute } from '@/test/renderRoute'
 
 describe('/about', () => {
-  it('introduces the three team members with their GitHub profiles', () => {
+  it('introduces the three team members with their GitHub and LinkedIn profiles', () => {
     renderRoute('/about')
 
-    for (const [name, handle] of [
-      ['Jiawei Zhou', 'AlbertChow1997'],
-      ['Jiajun Xiao', 'jiajunxiao-work'],
-      ['Zheng Liu', 'zliu-59'],
+    for (const [name, handle, linkedin] of [
+      ['Jiawei Zhou', 'AlbertChow1997', 'albertchowie'],
+      ['Jiajun Xiao', 'jiajunxiao-work', 'jiajun-work'],
+      ['Zheng Liu', 'zliu-59', 'laura-liu-8bb530364'],
     ] as const) {
       expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument()
       expect(
         screen.getByRole('link', { name: new RegExp(`GitHub profile of ${name}`) }),
       ).toHaveAttribute('href', `https://github.com/${handle}`)
+      expect(
+        screen.getByRole('link', { name: new RegExp(`LinkedIn profile of ${name}`) }),
+      ).toHaveAttribute('href', `https://www.linkedin.com/in/${linkedin}/`)
     }
   })
 
