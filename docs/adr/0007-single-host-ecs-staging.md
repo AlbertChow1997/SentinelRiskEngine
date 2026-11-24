@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted |
+| **Status** | Accepted; topology amended by [ADR-0017](0017-three-account-staging-hosts.md) (three hosts in three accounts) |
 | **Date** | 11 Nov 2026 |
 | **Deciders** | Jiawei Zhou (tech lead, owner of `infra/`) |
 | **Related** | `DESIGN.md` §19 · `TECH_DECISIONS.md` D05, D11–D15 |
@@ -32,7 +32,7 @@ Constraints:
 
 Database baseline updated to PostgreSQL 18 on 16 Nov 2026 at the owner's request; see ADR-0008.
 
-Run all backend containers with **ECS on one EC2 `t4g.medium` (ARM64) instance** in eu-west-1, and start and stop that instance
+Run all backend containers with **ECS on one EC2 `t4g.medium` (ARM64) instance** in eu-west-1 (superseded: eu-north-1, see ADR-0015), and start and stop that instance
 on a schedule. Specifically:
 
 - **Compute:** one standalone On-Demand instance (not an Auto Scaling Group), so stopping and starting keeps its EBS volumes. ECS-optimised Amazon Linux 2023 AMI resolved from the public SSM parameter. A separate 20 GB gp3 data volume mounted at `/data` holds PostgreSQL and Kafka data.
@@ -72,3 +72,9 @@ module and the task definitions stay largely the same.
 - Out-of-memory kills appear.
 - The project gets its own domain.
 - The environment needs to be available outside the scheduled window regularly.
+
+Update, 23 November 2026: the Region is now eu-north-1 because the team's AWS project is locked to it. Everything else in this ADR is unchanged. See ADR-0015.
+
+Update, 23 November 2026 (RISK-106): during development the window is every day 19:00-02:00 Europe/Dublin. The Monday to Friday 09:00-23:00 demo window returns before release (RISK-117). The schedule module now takes the window only from the root's `start_cron`/`stop_cron` variables.
+
+Update, 23 November 2026 (ADR-0016): while the AWS project is on the Free plan the host is `t4g.small` (2 GiB), enough for M0. The full stack returns to `t4g.medium` after a Paid-plan upgrade or an alternative recorded before M1.
