@@ -9,6 +9,13 @@ Owner: Jiajun Xiao. Design: `docs/DESIGN.md` §8 (§8.8 takes precedence for rou
 
 Scaffolded (RISK-30). The UI kit is decided in ADR-0010: design tokens live in `src/styles/index.css`, shadcn/ui components in `src/components/ui/`, and every component has a Storybook story.
 
+API layer (RISK-31):
+
+- `src/api/generated/*.ts` is generated from the risk engine, gateway and LLM insights contracts. Never edit it; run `npm run generate:api` after a contract change. `api-codegen.test.ts` fails when the files drift from `contracts/`.
+- `src/api/client.ts` holds one `openapi-fetch` client per service (same origin, `X-Request-Id` on every call); `src/api/types.ts` gives short names to the generated schemas.
+- `openapi-typescript` 7 declares a TypeScript 5 peer. `package.json` `overrides` lets it use our TypeScript 6; generation and the drift test prove it works. Remove the override once a release supports TypeScript 6.
+- `src/mocks/` is the MSW mock risk engine: about 50 seeded fixtures and handlers that page, filter, sort and answer 404/409 like the contract. Tests call `startMockServer()` from `src/test/mockServer.ts`.
+
 ## Stack
 
 - React 19, TypeScript strict, Vite, React Router, TanStack Query.
@@ -29,7 +36,8 @@ npm run lint
 npm run typecheck
 npm test -- --run            # Vitest
 npm run build
-npm run generate:api         # regenerate types from ../contracts/*.yaml
+npm run generate:api         # regenerate src/api/generated from ../contracts/*.yaml
+VITE_USE_MOCKS=true npm run dev   # serve /api from the MSW mocks instead of the local services
 npm run test:e2e             # Playwright: smoke + real-browser axe on the preview build and every story
                              # (run `npm run build && npm run build-storybook` first)
 npm run storybook            # component catalogue on :6006 (axe a11y panel)

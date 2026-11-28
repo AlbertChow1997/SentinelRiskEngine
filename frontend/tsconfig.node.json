@@ -22,6 +22,9 @@
     "vite.config.ts",
     "api-proxy.ts",
     "api-proxy.test.ts",
+    "api-codegen.ts",
+    "api-codegen.test.ts",
+    "scripts/*.ts",
     "playwright.config.ts",
     ".storybook/*.ts",
     "e2e/**/*.ts"
