@@ -31,10 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # setup-uv publishes no floating major tag, so the exact version is pinned (Dependabot bumps it).
+      # setup-uv publishes no floating major tag, so the exact version is pinned.
+      # uv itself is pinned too: pyproject.toml declares no required uv version for version-file to read.
       - uses: astral-sh/setup-uv@v10.3.3
         with:
-          version-file: ml-scorer/pyproject.toml
+          version: "0.13.9"
           working-directory: ml-scorer
           enable-cache: true
 
