@@ -26,7 +26,7 @@ Merchant/App ──▶ payment-gateway ──sync REST──▶ risk-engine ─�
                                                             │ prompt → LLM → validated JSON
                                                             └─▶ risk.insights.v1
 
-Browser ──▶ frontend (website + web app) ── login ──▶ Amazon Cognito
+Browser ──▶ frontend (website + web app) ── login ──▶ OIDC issuer (Entra External ID in staging; ADR-0014, Proposed)
 ```
 
 - **Synchronous where a decision is needed, asynchronous everywhere else.** The risk check happens while the merchant waits; outcomes, held-payment resumption, fraud feedback and AI summaries travel as Kafka events.

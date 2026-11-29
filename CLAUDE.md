@@ -56,7 +56,7 @@ sentinel-pay/
 ├── contracts/                    # OpenAPI + AsyncAPI contracts (shared, CODEOWNERS-protected)
 ├── infra/
 │   ├── terraform/
-│   │   ├── modules/              # network, ecs-ec2-host, ecs-service, ecr, cdn, cognito, scheduler, observability, github-oidc
+│   │   ├── modules/              # network, ecs-ec2-host, ecs-service, ecr, cdn, scheduler, observability, github-oidc
 │   │   ├── envs/staging/         # staging host B + shared services (Jiawei's account); prod is out of scope
 │   │   ├── envs/staging-gateway/ # staging host A (Jiajun's account, ADR-0017)
 │   │   └── envs/staging-ml/      # staging host C (Zheng's account, ADR-0017)
@@ -168,7 +168,7 @@ Frontend:
 | `/pricing` | public | Demo pricing tiers (Starter / Growth / Enterprise), a fee calculator, and an FAQ. |
 | `/about` | public | Team page: the three members, their roles, links (GitHub/LinkedIn placeholders until the user provides them), and the project story. |
 | `/docs` | public (Could) | Developer docs rendered from the OpenAPI contracts. |
-| `/login`, `/signup` | public | Cognito Hosted UI (redirect) or an embedded flow. |
+| `/login`, `/signup` | public | Redirect to the Entra External ID sign-up / sign-in user flow (Authorization Code + PKCE). |
 
 **Top navigation bar:** left: logo, **Product**, **Sample**, **Dashboard** (when logged in), **About us**, **Pricing**. Right: **Log in** (text button) and **Sign up** (primary button). When logged in, the right side shows an avatar menu with role, settings and logout.
 
@@ -190,21 +190,42 @@ Accessibility target: WCAG 2.1 AA (keyboard navigation, contrast, alt text, redu
 
 ---
 
-## 6. Authentication & roles
+## 6. Authentication & authorization (ADR-0014; `docs/DESIGN.md` §14 is the full specification)
 
-- **Identity provider:** Amazon Cognito user pool. There is one shared **dev/staging pool**; local development uses the same pool, so there's no local IdP to maintain.
-- **Groups (roles):** `merchant` (default on sign-up), `analyst`, `admin`, `developer`. Only an admin assigns non-merchant roles.
-- **Frontend:** OIDC Authorization Code + PKCE (`react-oidc-context` / `oidc-client-ts`). Tokens are kept in memory; don't put tokens in `localStorage`.
-- **Backends:** Spring Security OAuth2 Resource Server validates Cognito JWTs and maps the `cognito:groups` claim to roles. `llm-insights` validates JWTs with the Cognito JWKS.
-- **Merchant provisioning:** on a merchant's first login, the frontend calls `POST /api/v1/merchants/me`. The gateway creates the merchant record linked to the Cognito `sub`.
-- **Server-to-server:** merchant API keys (`X-API-Key`) remain for programmatic payment calls. `/api/v1/ops/**` and analytics endpoints now require `analyst`/`admin` JWTs. They are **no longer unauthenticated**; update the gateway contract.
-- **Authorisation rule:** a user only sees their own merchant's data. Cross-tenant access returns 404.
+- **Identity is provider-agnostic OIDC.** Services validate standard JWTs:
+  - signature (JWKS by `kid`)
+  - `iss` (pinned)
+  - `tid`
+  - `aud` (the `sentinel-api` client ID)
+  - `exp` and `nbf`
+
+  Claim names are configuration: roles `roles`, client ID `azp`, subject `oid`. No vendor SDK sits on the validation path, and there is **never an "auth disabled" switch**.
+- **Staging issuer:** one shared **Microsoft Entra External ID external tenant** for development and staging. It supports merchant self-service sign-up. Amazon Cognito is only a documented configuration example; Terraform creates no Cognito resources.
+- **App roles:**
+  - Users: `Analyst`, `Admin`, `Developer`, assigned only by an admin.
+  - Applications: `Merchant.Evaluate`, `Risk.Assess`, `Assessments.Read`.
+  - Application roles count only in app-only tokens (`idtyp=app`, no `scp`). User roles count only in delegated tokens whose `scp` contains `access_as_user`.
+  - A web "merchant" is a signed-up user linked by `POST /api/v1/merchants/me`, using issuer + `oid`. It is not a token role.
+- **Frontend:** OIDC Authorization Code + PKCE. The library is open (Q25): MSAL Browser/React with `memoryStorage` is proposed, and `oidc-client-ts` is the alternative. Tokens stay in memory; never put them in `localStorage`.
+- **Merchant servers → gateway:** an OAuth 2.0 client-credentials Bearer token (`Merchant.Evaluate`) **plus** an HMAC-SHA256 signature (`X-Sentinel-Key-Id`, `X-Sentinel-Timestamp`, `X-Sentinel-Signature`; ±300 s window). The token's `azp` maps to a merchant through `merchant_clients`. `X-API-Key` is retired.
+- **Service → service:** each caller has its own app identity:
+  - gateway → risk-engine with `Risk.Assess`
+  - llm-insights → risk-engine with `Assessments.Read`
+
+  Credentials are **federated** (AWS IAM outbound identity federation; GitHub OIDC in CI), with a certificate as fallback. **Never client secrets.**
+- **Authorisation rules:**
+  - Every backend enforces the access matrix in `DESIGN.md` §14.3.
+  - A merchant only sees its own data; cross-merchant access returns 404.
+  - Never trust a `merchantId` from a path, query or body.
+  - 401/403/429 are RFC 9457 Problem Details (`WWW-Authenticate: Bearer` on 401, `Retry-After` on 429).
+- **Never log tokens**, client assertions, signing secrets or `Authorization` headers. Auth failures, denials and admin actions go to `auth_audit_events`.
+- **Status:** ADR-0014 is **Proposed** until the team signs off (Q24). The Entra portal steps are manual and done by the owner (`DESIGN.md` §14.8).
 
 ---
 
 ## 7. AWS architecture (staging) — three ECS hosts in three accounts + scheduled start/stop
 
-**Decision (ADR-0007, amended by ADR-0017):** the backend runs under **ECS on three EC2 Graviton `t4g.small` hosts**, one in each team member's AWS account. All three are in **eu-north-1** (ADR-0015) and the same availability zone (AZ ID `eun1-az1`), joined by **cross-account VPC peering**, and started and stopped on one schedule. Managed services stay where they are cheap or free (S3, CloudFront, Cognito, Bedrock, ECR). Production would use Fargate + ALB + Multi-AZ RDS; that is the documented migration path, not the current build.
+**Decision (ADR-0007, amended by ADR-0017):** the backend runs under **ECS on three EC2 Graviton `t4g.small` hosts**, one in each team member's AWS account. All three are in **eu-north-1** (ADR-0015) and the same availability zone (AZ ID `eun1-az1`), joined by **cross-account VPC peering**, and started and stopped on one schedule. Managed services stay where they are cheap or free (S3, CloudFront, Bedrock, ECR); identity is Entra External ID outside AWS (ADR-0014). Production would use Fargate + ALB + Multi-AZ RDS; that is the documented migration path, not the current build.
 
 **`docs/DESIGN.md` §19 is the full specification** (topology, components, schedule, per-account cost, network flows, fallback). This section keeps only what you need while working.
 
@@ -362,7 +383,8 @@ Seed decisions for `TECH_DECISIONS.md`:
 - Kafka self-hosted vs Amazon MSK vs SQS/SNS vs EventBridge
 - ECS on EC2 vs ECS Fargate vs EKS vs Lambda
 - Terraform vs AWS CDK vs CloudFormation
-- Cognito vs Auth0 vs Keycloak
+- **OIDC with Entra External ID (Proposed, ADR-0014)** vs Cognito vs Entra workforce vs Auth0 vs Keycloak
+- **Federated client credentials (Proposed, ADR-0014)** vs certificates vs client secrets
 - Bedrock vs direct LLM API
 - Tailwind/shadcn vs MUI
 - GitHub Actions vs AWS CodePipeline

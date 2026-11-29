@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Living document. Anything marked **Proposed** awaits team sign-off |
-| **Version** | 3.0 (11 Nov 2026) — built from *Sentinel Pay SDD v2.0* (10 Nov 2026) plus the v3.0 scope: public website, authentication, LLM insight step, AWS staging |
+| **Version** | 3.1 (29 Nov 2026, identity changes **Proposed** — ADR-0014) · 3.0 (11 Nov 2026) — built from *Sentinel Pay SDD v2.0* (10 Nov 2026) plus the v3.0 scope: public website, authentication, LLM insight step, AWS staging |
 | **Author / Tech lead** | Jiawei Zhou |
 | **Team** | Jiawei Zhou (Risk Engine, Payment Gateway, infrastructure, CI/CD) · Jiajun Xiao (Frontend) · Zheng Liu (ML Scoring; proposed owner of LLM Insights) |
 | **Repo** | `github.com/AlbertChow1997/SentinelRiskEngine` (private monorepo; rename to `sentinel-pay` proposed — Q6) |
@@ -56,6 +56,22 @@
 
 Sections not listed above are carried over from v2.0 unchanged.
 
+### 1.4 What changed in v3.1 of this document (Proposed — ADR-0014, RISK-171)
+
+These changes come from the owner's *Authentication & Authorization Change Brief* (29 Nov 2026). They stay **Proposed** until the team signs off on ADR-0014.
+
+1. **Identity is provider-agnostic OIDC.** The services validate standard JWTs from any OpenID Connect issuer. Staging uses **one Microsoft Entra External ID external tenant**, so merchants can still sign up themselves. Amazon Cognito becomes a configuration example and is no longer the chosen provider (Section 14).
+2. **App roles replace Cognito groups.** User roles are `Analyst`, `Admin` and `Developer`. App-only roles are `Merchant.Evaluate`, `Risk.Assess` and `Assessments.Read`. A web "merchant" is a linked user, not a token role (Section 14.2).
+3. **Machine callers use client credentials without client secrets.** The gateway and `llm-insights` get their own app identities to call the Risk Engine, which closes Q12. Their credentials come from AWS IAM outbound identity federation, trusted by an Entra federated identity credential, so no client secret exists (Section 14.4).
+4. **Merchant server calls carry a Bearer token and an HMAC signature** with a key ID and a timestamp window. `X-API-Key` is retired before the gateway contract freezes (Sections 10.4, 14.5).
+5. **New security features:**
+   - per-merchant isolation through `merchant_clients`
+   - an auth audit log
+   - per-client and per-IP rate limiting
+   - RFC 9457 401/403/429 responses (Sections 14.6–14.7)
+6. **New capability: signup-risk assessment** (`POST /api/v1/signup-assessments`). It assesses abusive sign-ups and SMS pumping with the existing APPROVE / REVIEW / DECLINE model (Section 7.13).
+7. Sections 1, 2, 3, 4, 6, 7.13, 10.4, 12.2, 14, 15, 16, 17, 18, 19 and Appendix B are updated. Teammate-owned designs (Section 8 sign-in, Section 13 JWT validation) change only where identity claims are named; their owners review.
+
 ---
 
 ## 2. Overview
@@ -88,7 +104,7 @@ A merchant wants to take card payments without building payment processing or fr
 
 - G13: Every REVIEW case gets an **AI-generated, advisory** case summary for the analyst. The LLM never approves, declines or changes a decision, and the platform behaves identically when the LLM step is down.
 - G14: A public website explains the product and lets a visitor run an interactive sample with no login, no backend and no cost.
-- G15: Users sign in through Cognito. Merchants, analysts, admins and developers see only what their role allows, and a merchant sees only its own data.
+- G15: Users sign in through a standard OpenID Connect provider (Microsoft Entra External ID in staging; ADR-0014). Merchants, analysts, admins and developers see only what their role allows; a merchant, whether a person or a server, sees only its own data.
 - G16: The whole platform runs in one AWS staging environment for roughly $20–28 a month and is deployed only through the CI/CD pipeline.
 - G17: Developers can inspect every LLM call (prompt, response, tokens, cost, feedback) in an internal console.
 - G18: The project is run the way an enterprise team would run it: design reviews, ADRs, small reviewed PRs, runbooks and an Operational Readiness Review before release.
@@ -118,7 +134,7 @@ A merchant wants to take card payments without building payment processing or fr
 
 | Priority | LLM Insights (Zheng, proposed) | Website & web app (Jiajun) | Authentication (Jiawei, Jiajun) | AWS & CI/CD (Jiawei) |
 |---|---|---|---|---|
-| **Must** | Consume `RiskAssessmentCreated`; insight for every REVIEW; `StubProvider` + `BedrockProvider`; output validation; timeout, retries, token limits, daily budget; idempotent on `assessmentId`; insight and invocation read APIs | Homepage, `/sample`, `/product`, role-based `/dashboard`, login redirect, "environment is sleeping" banner, footer disclaimer | Cognito user pool and groups; Authorization Code + PKCE login; JWT validation in every backend; merchant provisioning; tenant scoping (404) | Terraform staging; single ECS host; ECR; CloudFront + S3; deploy pipeline with approval gate; AWS Budgets alerts; scheduled start/stop |
+| **Must** | Consume `RiskAssessmentCreated`; insight for every REVIEW; `StubProvider` + `BedrockProvider`; output validation; timeout, retries, token limits, daily budget; idempotent on `assessmentId`; insight and invocation read APIs | Homepage, `/sample`, `/product`, role-based `/dashboard`, login redirect, "environment is sleeping" banner, footer disclaimer | OIDC sign-in (Entra External ID in staging; ADR-0014) with app roles; Authorization Code + PKCE login; JWT validation in every backend; merchant provisioning; tenant scoping (404) | Terraform staging; single ECS host; ECR; CloudFront + S3; deploy pipeline with approval gate; AWS Budgets alerts; scheduled start/stop |
 | **Should** | Sampling of APPROVE/DECLINE cases; feedback endpoint; stats endpoint; `RiskInsightGenerated` event | `/pricing`, `/about`, LLM Console (overview, table, detail), AI summary on the assessment detail | — | CloudWatch alarms and dashboard; nightly `pg_dump`; DLM snapshots |
 | **Could** | Prompt comparison metrics | `/docs` rendered from OpenAPI; prompt comparison view | — | ECS Service Connect |
 | **Won't** | LLM-made decisions, fine-tuning, retrieval (RAG) | Copies of any third-party brand assets | A local identity provider | Production environment, custom domain, Multi-AZ |
@@ -144,7 +160,7 @@ A merchant wants to take card payments without building payment processing or fr
 | **LLM Insights (`llm-insights/`), prompts, `llm` database** | **Zheng Liu** (proposed — confirm via issue) | Jiawei (events, risk API), Jiajun (console API shape) | — |
 | **LLM Insights API contract** | **Zheng Liu** (producer, proposed) | **Jiajun Xiao** (consumer, must approve changes) | Jiawei |
 | **AWS infrastructure (`infra/`), CI/CD pipelines, releases** | **Jiawei Zhou** | Jiajun, Zheng | — |
-| **Cognito user pool, roles, JWT validation** | **Jiawei Zhou** | Jiajun (login flow) | Zheng |
+| **Identity: Entra External ID tenant, app registrations, app roles, JWT validation, HMAC signing** (ADR-0014) | **Jiawei Zhou** | Jiajun (sign-in flow), Zheng (`llm-insights` validation and service identity) | — |
 
 > ⚠️ Jiawei owns three services' worth of backend work plus tech lead duties. Section 16 lists the mitigation (drop order and hand-over candidates).
 
@@ -164,7 +180,7 @@ Dates for every hand-off are in `docs/ROADMAP.md`; this table defines what is ha
 | H7 | Jiawei → Jiajun | Gateway running in compose with seed merchants and payments | M2 |
 | H8 | Jiawei → Zheng | `payments.events.v1` publishing real events (for the feedback collector) | M2 |
 | H9 | All | Payment end-to-end scenarios P1–P14 pass | M2 |
-| H10 | Jiawei → Jiajun | Cognito user pool, app client and one test user per role | M3 |
+| H10 | Jiawei → Jiajun | Entra External ID tenant, SPA app registration, sign-up user flow and one test user per role (Section 14.8) | M3 |
 | H11 | All | LLM Insights API and `risk.insights.v1` reviewed and **frozen** | M4 |
 | H12 | Jiawei → Zheng | `risk.assessments.v1` publishing real `RiskAssessmentCreated` events; Bedrock model access enabled in the AWS account | M4 |
 | H13 | Zheng → Jiajun | `llm-insights` running in compose with `StubProvider` and seeded invocations | M4 |
@@ -181,7 +197,7 @@ Before each hand-off, consumers work against **mocks generated from the contract
                 ┌─────────────────────────────────── docker-compose network ───────────────────────────────────┐
                 │                                                                                              │
  Merchant ─REST─┼──▶ payment-gateway (:8080) ──sync REST (300 ms)──▶ risk-engine (:8081) ──REST (200 ms)──▶ ml-scorer (:8000)
- (Postman /     │      │  X-API-Key, Idempotency-Key      ▲              │                                    │       │
+ (Postman /     │      │  Bearer + HMAC, Idempotency-Key  ▲              │                                    │       │
   demo checkout)│      │                                   │              │                                    │       │
                 │      ▼ JDBC                              │              ▼ JDBC                               │       │
                 │   PostgreSQL db "gateway"                │        PostgreSQL db "sentinel"                   │       │
@@ -210,7 +226,7 @@ Merchant/App ──▶ payment-gateway ──sync REST──▶ risk-engine ─�
                                                             ├─▶ PostgreSQL db "llm": llm_invocation, insight_feedback
                                                             └─▶ Kafka: risk.insights.v1
 
-Browser ──▶ frontend ── login ──▶ Amazon Cognito (Authorization Code + PKCE)
+Browser ──▶ frontend ── login ──▶ OIDC issuer: Entra External ID (Authorization Code + PKCE; ADR-0014)
               │  Bearer JWT on every /api call ──▶ payment-gateway · risk-engine · llm-insights
               ├─ Review queue / assessment detail: LLM case summary, labelled "AI-generated, advisory"
               └─ /internal/llm: LLM Console (developer / admin)
@@ -230,7 +246,7 @@ The staging deployment of this system (CloudFront, S3, one ECS host) is in Secti
 | `kafka` | Jiawei | Apache Kafka 4.x, KRaft mode (no ZooKeeper) | 9092 | Event backbone |
 | `kafka-ui` (Could) | Jiawei | kafbat/kafka-ui | 8085 | Inspect topics during demos |
 | `llm-insights` | Zheng (proposed) | Python 3.12, FastAPI, SQLAlchemy + Alembic, boto3 (Bedrock), Pydantic v2, uv | 8001 | Advisory case summaries for analysts; LLM invocation log, stats and feedback |
-| Amazon Cognito | Jiawei | Managed user pool (one shared dev/staging pool) | — | Sign-up, login and roles (groups) |
+| Microsoft Entra External ID | Jiawei | Managed CIAM tenant (one shared dev/staging external tenant; ADR-0014) | — | Sign-up, sign-in, app roles, client-credentials tokens for merchant servers and internal services |
 | Amazon Bedrock | Jiawei | Managed LLM API (Converse) | — | Inference for `llm-insights` in staging; local development and CI use `StubProvider` |
 
 **Database per service:** the gateway never reads the risk database and vice versa. They share only **contracts** (REST + events), never tables or Java code. This keeps services independently deployable — a standard microservices rule worth stating in interviews.
@@ -285,7 +301,7 @@ Weights and thresholds live in `application.yml` (`risk.scoring.*`) so they can 
 ```text
 Merchant        payment-gateway                         risk-engine          SimulatedAcquirer     Kafka
    │ POST /payments (Idempotency-Key)                        │                     │                 │
-   │────────────────▶│ 1. auth API key, validate             │                     │                 │
+   │────────────────▶│ 1. JWT + HMAC, merchant, validate     │                     │                 │
    │                 │ 2. idempotency check (merchant, key)  │                     │                 │
    │                 │ 3. TX-A: insert payment RISK_CHECKING │                     │                 │
    │                 │ 4. POST /api/v1/risk-assessments ────▶│ (rules + ML)        │                 │
@@ -358,7 +374,7 @@ risk-engine              Kafka                      llm-insights                
 
 | View | Where | Notes |
 |---|---|---|
-| Local | `docker compose` (Sections 4.1 and 12.1) | All services on one Docker network; LLM uses `StubProvider`; login uses the shared Cognito pool |
+| Local | `docker compose` (Sections 4.1 and 12.1) | All services on one Docker network; LLM uses `StubProvider`; login uses the shared Entra External ID tenant (tests use local JWTs; Section 14.10) |
 | Staging | AWS eu-north-1 (Section 19, ADR-0015, ADR-0017) | CloudFront + S3 for the frontend; three ECS hosts (engine, gateway, ml) in three team members' accounts, joined by VPC peering; on a schedule |
 | Production | Not built | Migration path documented in Section 19.5 |
 
@@ -379,7 +395,7 @@ sentinel-pay/                     # repository name today: SentinelRiskEngine (Q
 ├── contracts/                    # OpenAPI + AsyncAPI contracts (shared, CODEOWNERS-protected)
 ├── infra/
 │   ├── terraform/
-│   │   ├── modules/              # network, ecs-ec2-host, ecs-service, ecr, cdn, cognito, scheduler, observability, github-oidc
+│   │   ├── modules/              # network, ecs-ec2-host, ecs-service, ecr, cdn, scheduler, observability, github-oidc (no cognito module: ADR-0014)
 │   │   └── envs/staging/         # the one AWS environment
 │   └── scripts/                  # aws-wake.sh / aws-sleep.sh / aws-status.sh
 ├── docs/
@@ -516,7 +532,11 @@ Full definitions are in `contracts/`. OpenAPI files target OpenAPI 3.1; the even
 | GET | `/api/v1/risk-assessments/{id}/audit-events` | Audit trail | Must |
 | GET | `/api/v1/stats/summary` | Dashboard KPIs + score histogram | Must |
 | GET/POST/DELETE | `/api/v1/blocklist[/{id}]` | Manage blocklist | Should |
+| POST | `/api/v1/signup-assessments` | *Proposed (v3.1, Section 7.13):* assess a sign-up for abuse and SMS pumping. Private network only (not routed by nginx); merchants reach it through the gateway | Should |
+| GET | `/api/v1/auth-audit-events` | *Proposed (v3.1, Section 14.7):* Risk Engine auth audit log, `Admin` only | Should |
 | GET | `/actuator/health` | Health | Must |
+
+Who may call each operation is defined in Section 14.3 (access matrix).
 
 ### 6.2 Internal ML API — producer ML, consumer Backend
 
@@ -536,16 +556,28 @@ Full definitions are in `contracts/`. OpenAPI files target OpenAPI 3.1; the even
 
 | Method | Path | Auth | Purpose | Priority |
 |---|---|---|---|---|
-| POST | `/api/v1/payments` | API key + Idempotency-Key | Create & authorise (auto or manual capture) | Must |
-| GET | `/api/v1/payments` | API key | Merchant's payments (paged) | Must |
-| GET | `/api/v1/payments/{id}` | API key | Payment | Must |
-| POST | `/api/v1/payments/{id}/capture` | API key + Idempotency-Key | Full/partial capture of AUTHORIZED | Must |
-| POST | `/api/v1/payments/{id}/cancel` | API key + Idempotency-Key | Void AUTHORIZED / PENDING_RISK_REVIEW | Must |
-| POST | `/api/v1/payments/{id}/refunds` | API key + Idempotency-Key | Full/partial refund | Must |
+| POST | `/api/v1/payments` | Merchant credential* + Idempotency-Key | Create & authorise (auto or manual capture) | Must |
+| GET | `/api/v1/payments` | Merchant credential* | Merchant's payments (paged) | Must |
+| GET | `/api/v1/payments/{id}` | Merchant credential* | Payment, including its risk decision and reason codes (own merchant only) | Must |
+| POST | `/api/v1/payments/{id}/capture` | Merchant credential* + Idempotency-Key | Full/partial capture of AUTHORIZED | Must |
+| POST | `/api/v1/payments/{id}/cancel` | Merchant credential* + Idempotency-Key | Void AUTHORIZED / PENDING_RISK_REVIEW | Must |
+| POST | `/api/v1/payments/{id}/refunds` | Merchant credential* + Idempotency-Key | Full/partial refund | Must |
 | GET | `/api/v1/ops/payments` | JWT (`analyst` / `admin`) — *was unauthenticated in v2.0* | Search all payments (ops UI) | Must |
 | GET | `/api/v1/ops/payments/{id}` | JWT (`analyst` / `admin`) | Detail + status history + refunds + ledger | Must |
 | GET | `/api/v1/ops/stats/summary` | JWT (`analyst` / `admin`) | Payment KPIs | Should |
-| POST | `/api/v1/merchants/me` | JWT (`merchant`) — *new in v3.0* | Create or return the merchant record linked to the caller's Cognito `sub` | Must |
+| POST | `/api/v1/merchants/me` | JWT, delegated user token — *new in v3.0* | Create or return the merchant record linked to the caller's issuer and object ID (`oid`) | Must |
+| GET/POST/DELETE | `/api/v1/merchants/me/signing-keys[/{keyId}]` | JWT, linked merchant user — *Proposed (v3.1)* | List, create (secret shown once) and revoke HMAC signing keys (Section 10.4) | Must |
+| GET | `/api/v1/merchants/me/clients` | JWT, linked merchant user — *Proposed (v3.1)* | Client IDs registered to the merchant (read-only) | Should |
+| GET/POST/DELETE | `/api/v1/ops/merchant-clients[/{clientId}]` | JWT (`Admin`) — *Proposed (v3.1)* | Map an Entra client ID to a merchant (`merchant_clients`) | Must |
+| GET | `/api/v1/ops/auth-audit-events` | JWT (`Admin`) — *Proposed (v3.1)* | Gateway auth audit log (Section 14.7) | Should |
+| POST | `/api/v1/signup-assessments` | Merchant server credential* — *Proposed (v3.1)* | Merchant edge for the signup-risk check; forwards to the Risk Engine with the gateway's `Risk.Assess` identity (Section 7.13) | Should |
+
+\* **Merchant credential** (v3.1, Proposed — replaces `X-API-Key`):
+
+- *Merchant server:* a client-credentials token with app role `Merchant.Evaluate`, plus an HMAC signature (Section 10.4).
+- *Merchant web user:* a delegated token from a user linked to the merchant, with no HMAC, because a browser cannot keep a signing secret.
+
+Both resolve to one `merchant_id`, and every query filters by it.
 
 Business error codes: `IDEMPOTENCY_KEY_REUSED`, `IDEMPOTENCY_REQUEST_IN_PROGRESS`, `MISSING_IDEMPOTENCY_KEY`, `INVALID_PAYMENT_STATE`, `CAPTURE_EXCEEDS_AUTHORIZED`, `REFUND_EXCEEDS_CAPTURED`.
 
@@ -566,7 +598,7 @@ Envelope: `eventId`, `eventType`, `eventVersion`, `occurredAt`, `source`, `corre
 
 Drafted in `contracts/openapi-llm-insights-v1.yaml` under RISK-100 **before** implementation: producer/consumer review
 is required. It defines the five operations below, role metadata, Problem Details and invocation/feedback/statistics shapes.
-`risk.insights.v1` now has an additive identifier-only `RiskInsightGenerated` contract. Q12 (Risk Engine service access, explicitly deferred to RISK-111),
+`risk.insights.v1` now has an additive identifier-only `RiskInsightGenerated` contract. Q12 (Risk Engine service access) is answered by ADR-0014 (Proposed: app identities with client credentials, Section 14.4);
 Q13 (LLM ownership/process) and Q14 (persistence/budget-skip storage) remain open; no implementation is implied.
 
 | Method | Path | Auth | Purpose | Priority |
@@ -583,6 +615,9 @@ Q13 (LLM ownership/process) and Q14 (persistence/budget-skip storage) remain ope
 |---|---|---|
 | `openapi-payment-gateway-v1.yaml` | Bearer JWT security scheme; `/api/v1/ops/**` requires `analyst` / `admin`; add `POST /api/v1/merchants/me` | Security change on endpoints that were documented as "local/demo only" + additive endpoint |
 | `openapi-risk-engine-v1.yaml` | Bearer JWT on browser endpoints; health stays anonymous. Gateway/LLM service access is explicitly deferred to RISK-111 (Q12), with no anonymous bypass | Security change before freeze; ADR-0012 |
+| All three OpenAPI files (RISK-172, *Proposed v3.1*) | Replace the Cognito wording (`cognito:groups`, `token_use`) with provider-neutral rules. Add OAuth 2.0 `securitySchemes`: `clientCredentials` and `authorizationCode` with PKCE, with the Entra endpoints as placeholders. Per-operation roles go in `x-required-roles`. Add Problem Details for 401/403/429 with `WWW-Authenticate` and `Retry-After` | Wording + additive |
+| `openapi-payment-gateway-v1.yaml` (RISK-172) | Replace `X-API-Key` with the merchant credential: Bearer token plus `X-Sentinel-Key-Id`, `X-Sentinel-Timestamp` and `X-Sentinel-Signature`. Add signing-key, merchant-client and audit operations | Breaking for API-key callers; made before the freeze (H6), as in ADR-0012 |
+| `openapi-risk-engine-v1.yaml` (RISK-172) | Add the signup-assessment and audit operations, new reason codes, and the `Risk.Assess` / `Assessments.Read` app roles | Additive |
 | `asyncapi-events-v1.yaml` | Drafted `risk.insights.v1` and identifier-only `RiskInsightGenerated`; producer review pending | Additive |
 | `openapi-llm-insights-v1.yaml` | Drafted five operations (Section 6.6); producer/consumer review pending | New |
 | `openapi-ml-scorer-v1.yaml` | Added and reviewed in RISK-140 / #18 (Section 6.2) | New; available |
@@ -845,6 +880,86 @@ CREATE TABLE processed_event (
 
 Release 2 backlog items: RISK-82, RISK-83 (Section 10.11).
 
+### 7.13 Signup-risk assessment (v3.1 — Proposed, RISK-176, Should)
+
+> **Working Backwards.**
+>
+> - *Customer:* a merchant whose own sign-up page is attacked. Scripts create fake accounts, and they trigger verification SMS to premium-rate number ranges (SMS pumping), which the merchant pays for.
+> - *Problem:* the merchant has no signal about whether a sign-up is abusive before it sends the SMS.
+> - *Solution:* the merchant calls Sentinel before sending the verification SMS. It gets the familiar APPROVE / REVIEW / DECLINE with reason codes, and can skip the SMS for DECLINE.
+
+The data is synthetic only. The endpoint reuses the rule-engine abstractions (`RiskRule`, `RuleEngine`, score thresholds) behind a separate `SignupRule` interface, because the inputs differ from a transaction.
+
+**API** (contract first, RISK-172):
+
+```text
+POST /api/v1/signup-assessments
+{ "email": "user@example.com", "phoneNumber": "+353871234567", "ipAddress": "203.0.113.10",
+  "deviceFingerprint": "a1b2c3...", "declaredCountry": "IE", "requestedAt": "2027-01-05T10:15:30Z" }
+→ 201 { "assessmentId": "…", "decision": "REVIEW", "score": 64,
+        "reasonCodes": ["DISPOSABLE_EMAIL", "PHONE_IP_MISMATCH"] }
+```
+
+- **Callers:**
+  - Initially, app role `Risk.Assess`, so the endpoint can be tested directly.
+  - From M3, merchants call it through the gateway's merchant edge (Bearer token + HMAC, role `Merchant.Evaluate`). The gateway forwards it with its own `Risk.Assess` identity and the resolved `merchantId`.
+  - The Risk Engine never trusts a `merchantId` from the merchant's body.
+- **Problem Details:** the same codes and validation format as the transaction API.
+
+**Rules.** Thresholds live under `risk.signup.*` in configuration, never in code.
+
+| Rule | Signal | Default outcome | Reason code |
+|---|---|---|---|
+| Disposable email | Email domain is in `signup/disposable-domains.txt` (a resources file) | REVIEW | `DISPOSABLE_EMAIL` |
+| IP velocity | Sign-ups from the same IP, or the same /24, in 1 h > threshold | DECLINE | `IP_VELOCITY` |
+| Device reuse | Sign-ups with the same device fingerprint in 24 h > threshold | REVIEW | `DEVICE_REUSE` |
+| Phone/IP mismatch | Phone country code is in the high-risk list **and** differs from the IP country | REVIEW | `PHONE_IP_MISMATCH` |
+| SMS pumping | Verification requests for the same number prefix in 10 min > threshold | DECLINE | `SMS_PUMPING_SUSPECTED` |
+| Combined score | Weighted 0–100 score, using the same review/decline thresholds as transaction risk | By score | All triggered codes |
+
+**Design choices:**
+
+- **Velocity store: PostgreSQL.** Counters are indexed `COUNT(*)` queries over `signup_assessment` within the time window, scoped by merchant.
+  - No Redis or ElastiCache is needed (Q3 in the brief).
+  - It survives the scheduled nightly stop.
+  - Each service runs as one task, so contention is not a concern.
+  - `SignupVelocityStore` is an interface, so Redis can replace it when the service scales out (Section 17).
+- **IP to country:** a `GeoIpResolver` interface. A static fixture is used in tests, local and staging, so no paid service is involved.
+- **Privacy by design (golden rule 4, Microsoft SDL).** Raw email, phone, IP and fingerprint values are used in memory and **never stored, logged or published**. The table keeps only:
+  - the email domain
+  - the phone country code and prefix (the first 6 digits after the country code)
+  - the IP /24 prefix
+  - keyed hashes (HMAC-SHA256 with a pepper from SSM) of the normalised email, full phone number, IP and fingerprint
+
+  These are enough for velocity counts.
+- **Tests:** one unit test per rule. One synthetic batch (normal sign-ups mixed with three attack patterns) asserts which rule catches which pattern; the PR description reports the result.
+
+Flyway `V3__signup_assessment.sql` (proposed; final names in RISK-176):
+
+```sql
+CREATE TABLE signup_assessment (
+    id               UUID PRIMARY KEY,
+    merchant_id      VARCHAR(64)  NOT NULL,
+    email_domain     VARCHAR(255) NOT NULL,
+    email_hash       CHAR(64)     NOT NULL,
+    phone_cc         VARCHAR(4)   NOT NULL,
+    phone_prefix     VARCHAR(12)  NOT NULL,
+    phone_hash       CHAR(64)     NOT NULL,
+    ip_prefix        VARCHAR(43)  NOT NULL,   -- IPv4 /24 or IPv6 /48
+    ip_hash          CHAR(64)     NOT NULL,
+    device_hash      CHAR(64)     NOT NULL,
+    declared_country CHAR(2)      NOT NULL,
+    decision         VARCHAR(10)  NOT NULL,
+    score            INT          NOT NULL CHECK (score BETWEEN 0 AND 100),
+    reason_codes     TEXT[]       NOT NULL,
+    requested_at     TIMESTAMPTZ  NOT NULL,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_signup_ip     ON signup_assessment (merchant_id, ip_prefix, requested_at);
+CREATE INDEX idx_signup_device ON signup_assessment (merchant_id, device_hash, requested_at);
+CREATE INDEX idx_signup_phone  ON signup_assessment (merchant_id, phone_prefix, requested_at);
+```
+
 ---
 
 ## 8. Frontend design — owner: Jiajun Xiao
@@ -970,13 +1085,13 @@ frontend/src/
 |---|---|---|
 | `/` | public | **Homepage.** Hero (slogan + background visual + CTAs "Start now" / "See a sample"). Scrolling sections: product showcase (animated cards for Payments, Risk Engine, AI insights), how-it-works flow, KPI strip, developer/API snippet, CTA |
 | `/sample` | public | **Interactive demo.** Pre-built scenarios on mock data (normal payment, high amount, blocklisted customer, burst, review → approve). Each step is animated: gateway → risk rules → ML score → LLM summary → decision. Runs fully client-side on a bundled mock dataset (no backend, no cost) |
-| `/product` | login required | **The real product.** Merchants: create payments, manage API keys, view their payments. Analysts: review queue. Unauthenticated users are redirected to `/login?returnTo=/product` |
+| `/product` | login required | **The real product.** Merchants: create payments, manage HMAC signing keys and see their registered client IDs (v3.1, Section 10.4), view their payments. Analysts: review queue. Unauthenticated users are redirected to `/login?returnTo=/product` |
 | `/dashboard` | login required, **role-based** | `merchant` → **Merchant dashboard** (own volume, approval rate, declines by reason, refunds). `analyst` / `admin` → **Transaction analytics dashboard** (decision mix, decline rate by rule, ML score distribution, fraud-confirmed vs predicted, degraded rate, review backlog and SLA) to decide whether the risk strategy needs tuning |
 | `/internal/llm` | `developer` / `admin` | LLM Console (Section 13.11). Not in the public navigation; linked from the dashboard for these roles |
 | `/pricing` | public | Demo pricing tiers (Starter / Growth / Enterprise), a fee calculator and an FAQ |
 | `/about` | public | Team page: the three members, their roles, links (GitHub/LinkedIn placeholders until provided) and the project story |
 | `/docs` | public (Could) | Developer docs rendered from the OpenAPI contracts |
-| `/login`, `/signup` | public | Cognito Hosted UI (redirect) or an embedded flow |
+| `/login`, `/signup` | public | Redirect to the Entra External ID sign-in / sign-up user flow (Authorization Code + PKCE; v3.1, Section 14.8) |
 
 **Top navigation bar.** Left: logo, **Product**, **Sample**, **Dashboard** (only when logged in), **About us**, **Pricing**. Right: **Log in** (text button) and **Sign up** (primary button). When logged in, the right side shows an avatar menu with role, settings and logout.
 
@@ -989,7 +1104,7 @@ frontend/src/
 
 #### 8.8.4 Stack changes
 
-Unchanged: React 19, TypeScript strict, Vite, React Router, TanStack Query, generated API types (`openapi-typescript` + `openapi-fetch`), React Hook Form + Zod, MSW, Vitest + React Testing Library. Added: Playwright, an OIDC client, and the UI kit decision in Section 8.1. The frontend backlog for the v3.0 scope is planned in `docs/ROADMAP.md`.
+Unchanged: React 19, TypeScript strict, Vite, React Router, TanStack Query, generated API types (`openapi-typescript` + `openapi-fetch`), React Hook Form + Zod, MSW, Vitest + React Testing Library. Added: Playwright, an OIDC client (MSAL Browser + MSAL React proposed for v3.1, Section 14.8; Jiajun decides), and the UI kit decision in Section 8.1. The frontend backlog for the v3.0 scope is planned in `docs/ROADMAP.md`.
 
 ---
 
@@ -1175,11 +1290,80 @@ com.albertchow.gateway
 
 ### 10.4 Merchant authentication
 
-- Header `X-API-Key: sk_test_<random>`; stored as SHA-256 hash in `merchant.api_key_hash` (never plaintext).
-- `ApiKeyAuthFilter` (a `OncePerRequestFilter`) resolves the merchant for `/api/v1/payments/**`; missing/invalid key → 401 Problem Details.
-- Every query is scoped by `merchant_id`; another merchant's payment → **404, not 403** (don't reveal it exists).
-- Flyway seed (`V2__seed_merchants.sql`, local profile only): two demo merchants, e.g. "Liffey Books" and "Docklands Coffee", with test keys printed in the README.
-- **v3.0 — web users.** A merchant who signs in through Cognito is linked to a merchant record by `POST /api/v1/merchants/me` (Section 14.4). This needs a `cognito_sub` column on `merchant` (unique, nullable for seed merchants) in a new Flyway migration. Web requests carry a JWT; programmatic payment calls keep using `X-API-Key`. API keys are created and rotated from `/product`, shown once, and stored only as a hash.
+> **v3.1 (Proposed, ADR-0014; RISK-177, RISK-179).** These rules replace the v2.0 `X-API-Key` design, which is kept below as history. The gateway contract is not frozen yet (H6), so `X-API-Key` is removed rather than deprecated.
+
+**Merchant servers** need two credentials on every `/api/v1/payments/**` call, and both must name the same merchant:
+
+1. **`Authorization: Bearer <access token>`.** The merchant gets it from Entra External ID with OAuth 2.0 client credentials (`scope=api://<sentinel-api-client-id>/.default`).
+   - The token must be app-only (`idtyp=app`, no `scp`) and carry the app role `Merchant.Evaluate`.
+   - The token's client ID (`azp`; the claim name is configurable) is looked up in `merchant_clients`. Unknown client → 403 `UNKNOWN_CLIENT` plus an audit event.
+2. **HMAC-SHA256 request signature.** It protects the body and URL against tampering and replay, even if a token leaks (defence in depth).
+
+```text
+X-Sentinel-Key-Id:    sk_7f3a…                 # signing key of the same merchant
+X-Sentinel-Timestamp: 1767608130               # Unix seconds; accepted within ±300 s
+X-Sentinel-Signature: v1=<hex>                 # HMAC-SHA256(secret, canonical string)
+
+canonical string = "v1\n" + METHOD + "\n" + path-and-query + "\n" + timestamp + "\n"
+                   + (Idempotency-Key or "") + "\n" + hex(SHA-256(body))
+```
+
+**Verification rules:**
+
+- Signatures are compared in constant time.
+- Each request is checked in this order; the first failure is answered with 401 Problem Details:
+
+  | Check | Error code |
+  |---|---|
+  | The timestamp is within ±300 s | `SIGNATURE_EXPIRED` |
+  | The key ID is active and belongs to the merchant resolved from the token | `INVALID_SIGNATURE` |
+  | The signature matches | `INVALID_SIGNATURE` |
+  | The signature has not been used before; seen signatures are cached for the timestamp window | `REPLAYED_REQUEST` |
+
+- `Idempotency-Key` still protects money-moving POSTs (Section 10.5).
+
+**Signing keys** are created by a linked merchant user in `/product` (`POST /api/v1/merchants/me/signing-keys`):
+
+- The secret is 32 random bytes, shown **once**.
+- Each merchant can hold up to **two active keys**, so a new key and an old key overlap during rotation. The merchant revokes the old key when ready. The rotation steps are in the README *Security* section.
+- HMAC needs the secret on the server, so a hash is not enough. Secrets are stored encrypted with AES-256-GCM under a master key held in SSM Parameter Store (SecureString). The master key's version is stored with each row, so the master key can be rotated by re-encrypting the rows. AWS Secrets Manager was the brief's suggestion; it is open as Q26.
+
+**Merchant web users** call the same endpoints from `/product` with their delegated token. There is no HMAC, because a browser cannot keep a signing secret. They are resolved through `merchant_user` (issuer + object ID) to their merchant.
+
+**Isolation (both caller types):**
+
+- Every query filters by the resolved `merchant_id`. A `merchantId` in the path, query or body is never trusted.
+- Another merchant's payment returns **404, not 403**: don't reveal that it exists.
+
+**Tables** (Flyway, gateway database; the RISK-177 migration replaces `merchant.api_key_hash`):
+
+```sql
+CREATE TABLE merchant_clients (            -- Entra client (app) ID → merchant
+    client_id   VARCHAR(64) PRIMARY KEY,
+    merchant_id VARCHAR(40) NOT NULL REFERENCES merchant(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE merchant_user (               -- web user → merchant (Section 14.5)
+    issuer      VARCHAR(255) NOT NULL,
+    subject     VARCHAR(64)  NOT NULL,     -- Entra `oid`; Cognito `sub` in the portability example
+    merchant_id VARCHAR(40) NOT NULL REFERENCES merchant(id),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (issuer, subject)
+);
+CREATE TABLE merchant_signing_key (
+    key_id         VARCHAR(40) PRIMARY KEY,
+    merchant_id    VARCHAR(40) NOT NULL REFERENCES merchant(id),
+    secret_cipher  BYTEA NOT NULL,          -- AES-256-GCM, nonce prepended
+    master_key_ver INT   NOT NULL,
+    status         VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE','REVOKED')),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at     TIMESTAMPTZ
+);
+```
+
+**Seed data:** `V2__seed_merchants.sql` (local profile only) creates two demo merchants, e.g. "Liffey Books" and "Docklands Coffee". Their local `merchant_clients` rows point at the mock issuer's client IDs, and their test signing keys are printed in the README; they are test values only.
+
+*History (v2.0/v3.0, superseded):* header `X-API-Key: sk_test_<random>` stored as a SHA-256 hash and resolved by `ApiKeyAuthFilter`; web users linked through a `cognito_sub` column.
 
 ### 10.5 Idempotency (Stripe-style)
 
@@ -1562,11 +1746,16 @@ services:
 | `GATEWAY_RISK_REVIEW_TIMEOUT` | payment-gateway | `30m` (`3m` in `demo` profile) |
 | `MODEL_PATH`, `LOG_LEVEL` | ml-scorer | `models/model.joblib`, `INFO` |
 | `KAFKA_BOOTSTRAP_SERVERS` | ml-feedback | `localhost:9092` |
-| `VITE_USE_MOCKS`, `VITE_DEMO_MERCHANT_KEY` | frontend | `false`, test key from README |
+| `VITE_USE_MOCKS` | frontend | `false` |
 | `LLM_PROVIDER` | llm-insights | `stub` (`bedrock` in staging) |
 | `LLM_MODEL_ID`, `LLM_DAILY_BUDGET_USD`, `LLM_SAMPLE_RATE` | llm-insights | set per environment; staging values in SSM Parameter Store |
 | `RISK_ENGINE_BASE_URL` | llm-insights | `http://localhost:8081` |
-| `COGNITO_ISSUER_URI`, `COGNITO_CLIENT_ID` | all backends, frontend | shared dev/staging pool (Terraform outputs) |
+| `SENTINEL_OIDC_ISSUER_URI`, `SENTINEL_OIDC_AUDIENCE` | risk-engine, payment-gateway, llm-insights | Mock issuer URL locally (Q5); staging: the External ID tenant issuer and the `sentinel-api` client ID, from SSM. No default points at a real tenant |
+| `SENTINEL_OIDC_TENANT_ID` | same | Optional `tid` check; empty locally |
+| `SENTINEL_ROLES_CLAIM`, `SENTINEL_CLIENT_ID_CLAIM`, `SENTINEL_SUBJECT_CLAIM` | same | `roles`, `azp`, `oid` (Cognito example: `cognito:groups`, `client_id`, `sub`) |
+| `SENTINEL_TOKEN_CLIENT_ID`, `SENTINEL_TOKEN_ENDPOINT`, `SENTINEL_TOKEN_SCOPE` | payment-gateway, llm-insights (outbound to risk-engine) | Service app registration; credential from federation (Section 14.4), never a secret |
+| `SENTINEL_HMAC_MASTER_KEY` | payment-gateway | SSM SecureString in staging; a throwaway local value in `.env` |
+| `VITE_OIDC_AUTHORITY`, `VITE_OIDC_CLIENT_ID`, `VITE_API_SCOPE` | frontend | Placeholders in `.env.example` |
 
 ### 12.3 End-to-end scenarios
 
@@ -1657,7 +1846,7 @@ Automated with Newman (`e2e/sentinel-pay.postman_collection.json`) plus a short 
 | Output validation | **Pydantic v2** model for the LLM's JSON output |
 | LLM access | boto3 Bedrock Runtime, **Converse API**; model ID from configuration, defaulting to a fast, low-cost Claude model on Bedrock |
 | Kafka | `confluent-kafka` consumer and producer |
-| Auth | Cognito JWT validated against the pool's JWKS (Section 14.3) |
+| Auth | OIDC access token validated against the issuer's JWKS with the same rules as the Java services (Section 14.6); calls the Risk Engine with its own app identity, role `Assessments.Read` (Section 14.4) |
 | Quality | pytest, httpx `TestClient`, ruff, mypy; moto or a stubbed boto3 client for AWS calls |
 
 **One container.** The Kafka consumer runs inside the service as a background task started from the FastAPI lifespan handler (a worker thread around the blocking consumer loop — proposed), so `llm-insights` stays within its single 256 MB container in the staging budget (Section 19.2). If the consumer ever needs to scale or restart independently of the API, it moves to its own process from the same image (Q13).
@@ -1719,7 +1908,7 @@ Invocation status: `SUCCESS`, `INVALID_OUTPUT`, `ERROR` (provider failure or tim
 | `llm_invocation` | `id`, `assessmentId`, `model`, `promptName`, `promptVersion`, `renderedPrompt`, `rawResponse`, `parsedOutput`, `status`, `latencyMs`, `inputTokens`, `outputTokens`, `estCostUsd`, `errorMessage`, `createdAt` |
 | `insight_feedback` | `invocationId`, `rating` (`UP` / `DOWN`), `comment`, `userId`, `createdAt` |
 
-Column names are snake_case in the database and camelCase in the API. `userId` is the Cognito `sub`, not a name or email. The insight served to analysts is the `parsedOutput` of the latest `SUCCESS` invocation for the assessment; whether a separate `risk_insight` table is worth having is open (Q14).
+Column names are snake_case in the database and camelCase in the API. `userId` is the token's object ID (`oid`, a pseudonymous GUID; `sub` with Cognito), not a name or email. The insight served to analysts is the `parsedOutput` of the latest `SUCCESS` invocation for the assessment; whether a separate `risk_insight` table is worth having is open (Q14).
 
 ### 13.9 APIs and event
 
@@ -1740,7 +1929,7 @@ llm-insights/
 │   │   ├── main.py                  # FastAPI app, lifespan (starts the consumer), routers
 │   │   ├── routes/                  # insights.py, invocations.py, stats.py, feedback.py — thin, no business logic
 │   │   ├── schemas.py               # Pydantic models = openapi-llm-insights-v1.yaml
-│   │   └── auth.py                  # Cognito JWT dependency + role checks
+│   │   └── auth.py                  # OIDC JWT dependency + role checks
 │   ├── db/                          # models.py (LlmInvocation, InsightFeedback, OutboxEvent), session.py
 │   ├── services/
 │   │   ├── generate.py              # select → budget → fetch → render → call → validate → save
@@ -1781,71 +1970,296 @@ llm-insights/
 
 ---
 
-## 14. Authentication & roles (v3.0, milestone M3)
+## 14. Authentication & authorization (v3.1 — Proposed, ADR-0014; milestones M1–M3)
 
-> **Working Backwards.** *Customer:* a merchant who signs up to try the product, and an analyst who reviews cases. *Problem:* in design v2.0 the ops and analytics endpoints were open and the reviewer was whoever typed a name into a settings page; that is acceptable on a laptop but not on a public URL. *Solution:* one sign-in for the website and the product. Each person sees only what their role allows, a merchant sees only its own data, and every review is attributed to an authenticated user.
+> **Working Backwards.**
+>
+> - *Customers:*
+>   - a merchant who signs up to try the product
+>   - a merchant's server that creates payments
+>   - an analyst who reviews cases
+> - *Problem:* in design v2.0 the ops and analytics endpoints were open. The reviewer was whoever typed a name into a settings page, and a merchant's only credential was one static API key. That is acceptable on a laptop but not on a public URL.
+> - *Solution:*
+>   - one standards-based sign-in for people
+>   - short-lived OAuth tokens plus signed requests for merchant servers
+>   - app identities for the internal services
+>
+>   Each caller sees only what its role allows, a merchant sees only its own data, and every review and admin action is attributed and audited.
 
-### 14.1 Identity provider
+*Section 14 of v3.0 (Amazon Cognito, groups as roles) is superseded by this section once ADR-0014 is accepted. Cognito remains a configuration example (Section 14.9).*
 
-- **Amazon Cognito user pool.** There is one shared **dev/staging pool**; local development uses the same pool, so there is no local identity provider to maintain.
-- Callback and logout URLs: the CloudFront domain and `http://localhost:5173`.
-- Sign-up and login use the Cognito Hosted UI (redirect) or an embedded flow — Jiajun chooses in M3.
+### 14.1 Identity model
 
-### 14.2 Roles
+- **Provider-agnostic resource servers.** `risk-engine`, `payment-gateway` and `llm-insights` trust standard OpenID Connect:
+  - discovery and JWKS from `SENTINEL_OIDC_ISSUER_URI`
+  - the audience from `SENTINEL_OIDC_AUDIENCE`
+  - the claim names from configuration (Section 12.2)
 
-Roles are Cognito **groups**, delivered in the `cognito:groups` claim.
+  No code imports a vendor SDK on the validation path.
+- **Staging issuer: Microsoft Entra External ID.** One **external tenant** is shared by local development and staging, as the Cognito pool was before. Why External ID, and not a workforce tenant:
+  - It supports **self-service sign-up** for merchants, which a workforce tenant does not.
+  - It is free for the first 50,000 monthly active users, once linked to an Azure subscription.
+  - It issues app roles in the `roles` claim and supports client credentials for v2.0 applications.
+  - New Azure AD B2C sales have stopped, so External ID is Microsoft's current CIAM route.
+- **Production path** (not built): staff move to a workforce tenant, with Conditional Access and phishing-resistant MFA. The services then accept two issuers through Spring's `JwtIssuerAuthenticationManagerResolver`, and we would add Continuous Access Evaluation. ADR-0014 option 5.
+- **Never in Sentinel:** an authorization server, user passwords, the implicit flow, or an "auth disabled" switch.
 
-| Role | How it is assigned | Can do |
-|---|---|---|
-| `merchant` | Default on sign-up | Create and view **own** payments, manage own API keys, merchant dashboard |
-| `analyst` | By an admin | Review queue, assessment search and detail, ops payment views, analytics dashboard, feedback on AI summaries |
-| `admin` | By an admin | Everything an analyst can do, blocklist management, role assignment, LLM Console |
-| `developer` | By an admin | LLM Console (`/internal/llm`) and LLM invocation APIs |
+### 14.2 Principals and roles
 
-Only an admin assigns non-merchant roles.
+All roles are **app roles** defined on one resource app registration, `sentinel-api`. Its Application ID URI is `api://<sentinel-api-client-id>`. It issues v2 access tokens, and the `idtyp` optional claim is enabled. Each role maps to the Spring authority `ROLE_<value>`; scopes map to `SCOPE_<value>`.
 
-### 14.3 Token flow
+| Principal | Token type | Role (claim value) | Allowed member type | Granted to |
+|---|---|---|---|---|
+| Analyst | Delegated (`scp` contains `access_as_user`) | `Analyst` | Users | Analyst test users, assigned by an admin |
+| Admin | Delegated | `Admin` | Users | Admin test users |
+| Developer | Delegated | `Developer` | Users | Developers (LLM Console) |
+| Merchant web user | Delegated, **no staff role** | — | — | Anyone who signs up. Becomes a merchant through `POST /api/v1/merchants/me` (Section 14.5) |
+| Merchant server | App-only (`idtyp=app`, no `scp`) | `Merchant.Evaluate` | Applications | One client app registration per merchant, mapped in `merchant_clients` |
+| Payment Gateway service | App-only | `Risk.Assess` | Applications | `svc-payment-gateway` (federated credential, Section 14.4) |
+| LLM Insights service | App-only | `Assessments.Read` | Applications | `svc-llm-insights` (federated credential) |
 
-```text
-Browser ── /login ──▶ Cognito (Authorization Code + PKCE) ──▶ back to the app with tokens held in memory
-   │
-   │  Authorization: Bearer <JWT>
-   ├──▶ payment-gateway   Spring Security OAuth2 Resource Server: validate signature, issuer, expiry; map cognito:groups → roles
-   ├──▶ risk-engine       same
-   └──▶ llm-insights      FastAPI dependency: validate against the Cognito JWKS; map cognito:groups → permissions
+**Rules:**
+
+- An **application** role is accepted only from an app-only token. A **user** role is accepted only from a delegated token whose `scp` contains `access_as_user`. This follows Microsoft's claims-validation guidance and stops a user token from being used where an app token is required, or the reverse.
+- "Merchant" is not a token role, because External ID cannot assign an app role at sign-up. The backend decides it from `merchant_user` (Section 14.5).
+- Only an admin assigns staff roles, in the Entra admin centre (*Enterprise applications → sentinel-api → Users and groups*). Backends trust only the signed claim.
+- Role names change from `merchant`/`analyst`/`admin`/`developer` (v3.0) to the casing above. The contracts' `x-required-roles` follow in RISK-172.
+
+### 14.3 Access matrix (mapped onto the real endpoints)
+
+✅ = allowed · **own** = only the caller's merchant (another merchant's resource returns 404) · — = 403 (401 without a token).
+
+| Capability | Endpoint(s) | Merchant server (`Merchant.Evaluate` + HMAC) | Merchant web user | `Analyst` | `Admin` | `Developer` | Service roles | Anonymous |
+|---|---|---|---|---|---|---|---|---|
+| Submit a payment (risk evaluated synchronously) | Gateway `POST /api/v1/payments` (+ capture, cancel, refunds) | own | own | — | — | — | — | — |
+| Read payments and their risk decision | Gateway `GET /api/v1/payments[/{id}]` | own | own | — | — | — | — | — |
+| Transaction risk evaluation | Risk `POST /api/v1/risk-assessments` | — | — | — | — | — | `Risk.Assess` | — |
+| Read assessments and audit trail | Risk `GET /api/v1/risk-assessments[/{id}][/audit-events]` | — | — | ✅ | ✅ | — | `Assessments.Read` (detail only) | — |
+| Work the REVIEW queue | Risk `POST /api/v1/risk-assessments/{id}/review` | — | — | ✅ | ✅ | — | — | — |
+| Risk KPIs | Risk `GET /api/v1/stats/summary` | — | — | ✅ | ✅ | — | — | — |
+| Read blocklist / change it | Risk `GET` / `POST`, `DELETE /api/v1/blocklist` | — | — | ✅ / — | ✅ / ✅ | — | — | — |
+| Change rule thresholds | *No endpoint yet:* thresholds are configuration (Section 7.3); a rule UI is post-release (Section 17) | — | — | — | ✅ when added | — | — | — |
+| Ops payment views and KPIs | Gateway `/api/v1/ops/payments/**`, `/api/v1/ops/stats/summary` | — | — | ✅ | ✅ | — | — | — |
+| Signup-risk assessment | Gateway `POST /api/v1/signup-assessments` → Risk `POST /api/v1/signup-assessments` (private network) | own | — | — | — | — | `Risk.Assess` (risk side) | — |
+| Merchant provisioning | Gateway `POST /api/v1/merchants/me` | — | ✅ (creates the link) | — | — | — | — | — |
+| Signing keys, client IDs | Gateway `/api/v1/merchants/me/signing-keys`, `/clients` | — | own | — | — | — | — | — |
+| Map client IDs to merchants | Gateway `/api/v1/ops/merchant-clients` | — | — | — | ✅ | — | — | — |
+| Auth audit log | Risk `GET /api/v1/auth-audit-events`, Gateway `GET /api/v1/ops/auth-audit-events` | — | — | — | ✅ | — | — | — |
+| AI insight and feedback | LLM `/api/v1/insights/**`, `POST …/feedback` | — | — | ✅ | ✅ | — | — | — |
+| LLM Console APIs | LLM `/api/v1/llm/**` | — | — | — | ✅ | ✅ | — | — |
+| Health | `/actuator/health`, `/health`, `/api/health` | — | — | — | — | — | — | ✅ |
+| OpenAPI / Swagger UI | Not served today; if added, `local` and `dev` profiles only | — | — | — | — | — | — | local only |
+
+- Merchants never call the Risk Engine directly. The gateway is the **merchant edge**: it checks the token, the HMAC signature, the merchant and the rate limit once, then calls the Risk Engine with its own `Risk.Assess` identity and the resolved `merchantId`. The brief's "submit a transaction for evaluation" maps to `POST /api/v1/payments`, and "read a decision by ID, own merchant only" maps to `GET /api/v1/payments/{id}`.
+- New public paths need nginx routes in the same PR that adds them (`infra/nginx/default.conf.template`): `signup-assessments` to the gateway (RISK-177) and `auth-audit-events` to the Risk Engine (RISK-174). The Risk Engine's own `POST /api/v1/signup-assessments` is not routed.
+- `ml-scorer` keeps no public route and no token check. It is reachable only from the Risk Engine over the peered network (Section 19.8).
+- Role checks in the frontend are a convenience. Every backend enforces them with request matchers plus `@PreAuthorize` on each controller method.
+
+### 14.4 Token flows
+
+**Merchant server → gateway** (client credentials + HMAC; Section 10.4):
+
+```mermaid
+sequenceDiagram
+    participant M as Merchant server / merchant simulator
+    participant IdP as Entra External ID (staging issuer)
+    participant G as payment-gateway (merchant edge)
+    participant R as risk-engine
+    M->>IdP: POST /oauth2/v2.0/token (client_credentials, scope=api://<sentinel-api-client-id>/.default, client assertion)
+    IdP-->>M: access token (v2 JWT, idtyp=app, roles=[Merchant.Evaluate], azp=<client id>)
+    M->>G: POST /api/v1/payments + Bearer + X-Sentinel-Key-Id/Timestamp/Signature + Idempotency-Key
+    G->>G: verify JWT (JWKS by kid, iss, tid, aud, exp, nbf) → HMAC + window → rate limit → role + merchant
+    G->>R: POST /api/v1/risk-assessments + gateway's own Bearer (roles=[Risk.Assess])
+    R-->>G: decision (APPROVE / REVIEW / DECLINE + reason codes)
+    G-->>M: 201 payment with the decision
 ```
 
-- **Frontend:** OIDC Authorization Code + PKCE with `react-oidc-context` / `oidc-client-ts`. Tokens are kept **in memory**; never in `localStorage`.
-- **Java services:** Spring Security OAuth2 Resource Server validates Cognito JWTs and maps the `cognito:groups` claim to roles.
-- **`llm-insights`:** validates JWTs with the Cognito JWKS.
-- **`ml-scorer`** has no public route; it is reachable only from the Risk Engine inside the Docker network / host.
+**Browser → APIs** (Authorization Code + PKCE):
 
-### 14.4 Merchant provisioning
+```text
+Browser ── /login ──▶ Entra External ID sign-up/sign-in user flow (Authorization Code + PKCE)
+   │                   ──▶ back to the SPA; tokens held in memory only
+   │  Authorization: Bearer <access token for api://<sentinel-api-client-id>/access_as_user>
+   ├──▶ payment-gateway   Spring Security resource server; merchant from merchant_user, staff roles from `roles`
+   ├──▶ risk-engine       same rules
+   └──▶ llm-insights      FastAPI dependency, same rules (Section 13)
+```
 
-On a merchant's first login the frontend calls `POST /api/v1/merchants/me`. The gateway creates the merchant record linked to the Cognito `sub` (or returns the existing one — the call is idempotent). API keys are then created from `/product`.
+**Service → service, without secrets** (gateway → Risk Engine, `llm-insights` → Risk Engine):
 
-### 14.5 Authorisation rules
+```text
+ECS task (task role in account A or C)
+  1. sts:GetWebIdentityToken(Audience=api://AzureADTokenExchange, SigningAlgorithm=RS256)
+     → AWS-signed JWT; iss = that account's outbound-federation issuer URL
+  2. POST https://<tenant>.ciamlogin.com/<tenant-id>/oauth2/v2.0/token
+       grant_type=client_credentials, client_id=<svc app>, scope=api://<sentinel-api-client-id>/.default,
+       client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer, client_assertion=<AWS JWT>
+     → Entra checks the app's federated identity credential (issuer + subject + audience match exactly)
+  3. Call risk-engine with Bearer <Entra token>; cache it until 5 minutes before expiry
+```
 
-| Surface | Credential | Rule |
+- **No client secret exists** anywhere. The AWS JWT lasts minutes, and the federated credential trusts one issuer and one subject.
+- **GitHub Actions** (staging smoke test as the merchant simulator) uses Entra's GitHub federated credential. Its subject is `repo:AlbertChow1997/SentinelRiskEngine:environment:staging`.
+- **Verify first (RISK-173).** These points are unverified, so nothing depends on federation until the spike confirms them:
+  - The AWS Free plan's SCPs may block `iam:EnableOutboundWebIdentityFederation` and `sts:GetWebIdentityToken`.
+  - We don't know the exact `sub` format of the AWS token.
+  - We don't know whether external tenants accept federated identity credentials.
+  - We must confirm the exact token-endpoint host.
+- **Fallback:** a certificate (`private_key_jwt`). Its private key is an SSM SecureString injected as an ECS secret, and it is rotated before expiry. Client secrets are not a fallback.
+- **Token client:** Spring's `OAuth2AuthorizedClientManager` with a custom `client_assertion` resolver, or a small client with the same caching. It sends the token and, for merchant calls, the existing HMAC headers.
+
+### 14.5 Merchant identity and provisioning
+
+| Caller | How the merchant is resolved | Table (gateway database) |
 |---|---|---|
-| `POST/GET /api/v1/payments/**` (programmatic) | `X-API-Key` | Unchanged: server-to-server merchant calls |
-| Merchant web views | JWT, role `merchant` | Scoped to the merchant linked to the token's `sub` |
-| `/api/v1/ops/**`, analytics and stats endpoints | JWT, role `analyst` / `admin` | **No longer unauthenticated** |
-| Review, blocklist | JWT, role `analyst` / `admin` (blocklist writes: `admin`, proposed) | Reviewer = the token's `sub` / username claim |
-| `/api/v1/insights/**` | JWT, role `analyst` / `admin` | |
-| `/api/v1/llm/**` | JWT, role `developer` / `admin` (feedback: `analyst` / `admin`) | |
-| Health endpoints | none | Liveness only, no data |
+| Merchant server | Token client ID (`azp`; configurable, with `appid` / `client_id` as alternatives) | `merchant_clients(client_id, merchant_id)` — rows written by an `Admin` (`/api/v1/ops/merchant-clients`) or seed data |
+| Merchant web user | Issuer + object ID (`oid`). Microsoft recommends `oid` as the stable user key; `sub` is pairwise per app | `merchant_user(issuer, subject, merchant_id)` |
 
-- **Tenant rule:** a user only sees their own merchant's data. Cross-tenant access returns **404, not 403** — do not reveal that the resource exists.
-- **Service-to-service calls** (gateway → risk-engine, risk-engine → ml-scorer, llm-insights → risk-engine) stay inside the private network. How the Risk Engine distinguishes them from browser calls once its API requires a JWT is open (Q12).
-- Role checks in the frontend are a convenience. Every backend enforces them.
+- **First login:** the frontend calls `POST /api/v1/merchants/me`. The call is idempotent; concurrent calls create one link (unique key + re-read).
+  - It creates the merchant and the `merchant_user` row, or returns the existing ones.
+  - It needs a delegated token. Staff users do not get a merchant.
+- **Client registration:** an admin onboards a merchant server by registering a client app in the tenant and mapping its client ID to the merchant. Automating this through Microsoft Graph is out of scope.
+- **Unknown client ID with a valid token** → 403 `UNKNOWN_CLIENT` plus an audit event.
+- **Never trusted:** a `merchantId` in a path, query or body. Repository methods for merchant callers take the resolved ID as a mandatory parameter.
 
-### 14.6 Testing
+### 14.6 Token validation, request pipeline and errors
 
-- Java: `@WebMvcTest` with mocked JWTs for each role; 401 without a token, 403 for the wrong role, 404 across tenants.
-- Python: FastAPI tests with a locally generated key pair and JWKS; the same three cases.
-- Playwright: login redirect and the role-based dashboard.
-- The threat model (`docs/threat-model.md`) is updated in the same PR that adds each new entry point.
+**Validation**, in every resource server:
+
+- Signature: RS256 with the JWKS key matching `kid`; keys are cached and refreshed when an unknown `kid` arrives.
+- `iss`: an exact match with the configured issuer. RISK-173 pins it from a real token, because Microsoft Q&A reports `ciamlogin.com` versus `login.microsoftonline.com` differences.
+- `tid`: matches the configured tenant, when set.
+- `aud`: the `sentinel-api` client ID. v2 access tokens use the GUID, so ID tokens (audience = the SPA) are rejected automatically.
+- `exp` and `nbf`, with at most 60 s clock skew.
+- The token-type rules from Section 14.2.
+
+A custom `JwtAuthenticationConverter` reads the configurable roles claim, because Spring's default reads only `scope`/`scp`.
+
+**Request pipeline:**
+
+```text
+0. IP block check — IPs temporarily blocked after repeated auth failures      → 429 TEMPORARILY_BLOCKED
+1. Bearer authentication (BearerTokenAuthenticationFilter)                    → 401
+2. HMAC verification — gateway merchant endpoints, app-only callers only      → 401
+3. Rate limiting — per client ID / subject and per IP (Section 14.7)          → 429 RATE_LIMITED
+4. Authorization — request matchers, @PreAuthorize, merchant resolution       → 403 / 404
+5. Handler
+```
+
+Step 0 is an addition to the brief's order (JWT → HMAC → rate limit → authorization). It rejects a blocked IP before any token or signature work, so a credential-stuffing burst costs almost nothing.
+
+**Client IP:** services trust `X-Forwarded-For` only as rewritten by nginx. Nginx takes the viewer address from CloudFront and trusts only the CloudFront prefix list. Peer-host calls are attributed to the calling service.
+
+**Errors** use RFC 9457 `application/problem+json` through a custom `AuthenticationEntryPoint` and `AccessDeniedHandler`:
+
+| Status | `code` | Headers / notes |
+|---|---|---|
+| 401 | `AUTHENTICATION_REQUIRED`, `INVALID_TOKEN` | `WWW-Authenticate: Bearer` with `error="invalid_token"` where RFC 6750 applies |
+| 401 | `INVALID_SIGNATURE`, `SIGNATURE_EXPIRED`, `REPLAYED_REQUEST` | HMAC failures (Section 10.4) |
+| 403 | `INSUFFICIENT_ROLE`, `UNKNOWN_CLIENT` | |
+| 404 | `NOT_FOUND` | Cross-merchant access; same body as a truly missing resource |
+| 429 | `RATE_LIMITED`, `TEMPORARILY_BLOCKED` | `Retry-After` (seconds) |
+
+No error body or log line ever contains a stack trace, token, client assertion, signature secret or `Authorization` header. The log context gains `client_id` and the subject (`oid`). A logging test asserts that no output contains a JWT (`eyJ` followed by a dot-separated value) or an `Authorization` value.
+
+### 14.7 Auth audit log and rate limiting
+
+**Audit:** each Java service writes `auth_audit_events` in its own database, read through its own `Admin`-only endpoint (Section 14.3).
+
+```sql
+CREATE TABLE auth_audit_events (
+    id             UUID PRIMARY KEY,
+    occurred_at    TIMESTAMPTZ NOT NULL,
+    principal      VARCHAR(64),             -- oid / sub for users, client ID for apps; NULL when unauthenticated
+    client_id      VARCHAR(64),
+    action         VARCHAR(40) NOT NULL,    -- AUTHN_FAILURE, AUTHZ_DENIED, RATE_LIMITED, IP_BLOCKED, ADMIN_ACTION, SIGNING_KEY_CREATED, SIGNING_KEY_REVOKED, MERCHANT_CLIENT_MAPPED
+    outcome        VARCHAR(10) NOT NULL,    -- SUCCESS / FAILURE / DENIED
+    reason         VARCHAR(40),             -- the Problem Details code
+    correlation_id VARCHAR(64),             -- X-Request-Id
+    source_ip      VARCHAR(45),
+    event_count    INT NOT NULL DEFAULT 1   -- repeated failures from one IP + reason within 1 min are collapsed
+);
+CREATE INDEX idx_auth_audit_time ON auth_audit_events (occurred_at DESC);
+```
+
+- No token data is stored. Rows are kept for 30 days, then a scheduled job deletes them.
+- Collapsing repeated failures stops a flood of bad tokens from turning into a flood of inserts.
+
+**Rate limiting:** in-memory token buckets (Bucket4j, D22 Proposed) behind a `RateLimiter` interface.
+
+| Bucket | Default (configurable) |
+|---|---|
+| Per merchant client ID | 60 requests/min, burst 20 |
+| Per signed-in user (subject) | 120 requests/min |
+| Per IP | 300 requests/min |
+| Auth failures per IP | 10 in 5 min → blocked for 15 min |
+
+- In-memory is correct today because each service runs as **one ECS task** (ADR-0017).
+- No Redis or ElastiCache is added; the brief's Q3 is answered "no Redis".
+- When a service runs more than one task, the bucket store moves to Bucket4j's PostgreSQL (JDBC) backend first, or to Redis if needed. That is recorded as a trigger in D22.
+- The CI load script sends a burst and expects 429 with `Retry-After`.
+
+### 14.8 Entra External ID setup — manual steps (owner: Jiawei; RISK-173)
+
+Done in the Entra admin centre by the owner, never by automation from this repository. The README *Security* section (RISK-180) keeps a checklist copy with placeholders only. Tenant IDs, client IDs and the issuer are configuration: they go into SSM Parameter Store and GitHub environment variables, never into Git.
+
+1. Create an Azure free account and an **External ID external tenant** (data location: Europe), linked to the subscription for billing. Enable only free features: email + password or email one-time passcode. No SMS MFA, which is a paid add-on.
+2. Register **`sentinel-api`**:
+   - Application ID URI: `api://<client-id>`.
+   - Expose the delegated scope `access_as_user`.
+   - Define the app roles from Section 14.2 with their allowed member types.
+   - Set `requestedAccessTokenVersion: 2` in the manifest.
+   - Add the optional access-token claim `idtyp`.
+   - Leave *Assignment required* off, so new merchants can get tokens without a staff role.
+3. Register **`sentinel-spa`**:
+   - Platform: single-page application, with redirect URIs for the CloudFront domain and `http://localhost:5173`.
+   - Delegated permission `access_as_user`, with admin consent.
+   - Create a **sign-up and sign-in user flow** and attach it to this app.
+4. Register **`svc-payment-gateway`** and **`svc-llm-insights`** with no secret:
+   - Add a federated identity credential: *Other issuer*, using the issuer, subject and audience confirmed by the spike.
+   - Grant the application permission `Risk.Assess` or `Assessments.Read`, with admin consent.
+5. Register **`merchant-simulator`**:
+   - Add a GitHub Actions federated credential for the `staging` environment.
+   - Grant `Merchant.Evaluate`, with admin consent.
+   - Map its client ID to a demo merchant through `/api/v1/ops/merchant-clients`.
+6. Create one test user per staff role and assign `Analyst`, `Admin` or `Developer`. Create one test merchant through the sign-up flow.
+7. Record the non-secret values in SSM, and add placeholders to `.env.example`.
+
+### 14.9 Portability: Amazon Cognito configuration example (documentation only)
+
+The same services run against a Cognito user pool by configuration alone. Terraform creates no Cognito resources (brief Q6).
+
+| Setting | Entra External ID (staging) | Cognito (example) |
+|---|---|---|
+| `SENTINEL_OIDC_ISSUER_URI` | `https://<tenant>.ciamlogin.com/<tenant-id>/v2.0` (pinned in RISK-173) | `https://cognito-idp.<region>.amazonaws.com/<user-pool-id>` |
+| Audience check | `aud` = API client ID | Cognito access tokens have no `aud`; validate `client_id` and `token_use=access` with a custom validator |
+| `SENTINEL_ROLES_CLAIM` | `roles` | `cognito:groups` (users); app-client scopes for machine clients |
+| `SENTINEL_CLIENT_ID_CLAIM` | `azp` | `client_id` |
+| `SENTINEL_SUBJECT_CLAIM` | `oid` | `sub` |
+| App-only detection | `idtyp=app`, no `scp` | No `username` claim, `token_use=access`, and scopes from the resource server |
+
+### 14.10 Local development and testing
+
+- **Tests need no real identity provider:**
+  - Java: `@WebMvcTest` with `jwt()` request post-processors.
+  - Signature and `kid` handling: a locally generated RSA key served as a JWKS by a test server.
+  - Python: the same approach with a local key pair.
+- **Security test matrix** (CI, table-driven), at least 12 negative cases:
+
+  | Group | Cases |
+  |---|---|
+  | Token | no token; expired; `nbf` in the future; wrong `aud`; wrong `iss`; wrong `tid`; bad signature or unknown `kid` |
+  | Role | missing role; wrong role; user token presenting an application role; app token on a user-only endpoint |
+  | Merchant | cross-merchant read → 404; unknown client → 403 |
+  | HMAC | bad, expired and replayed signatures |
+  | Positive | anonymous health check allowed |
+
+  The cross-merchant test lands with RISK-177; until then it is `@Disabled` with the issue link.
+- **Docker Compose:** a local mock OIDC issuer container (for example `ghcr.io/navikt/mock-oauth2-server`) is **proposed, not added**. It waits for the owner's approval (Q5). Without it, local runs use a short-lived token from the shared staging tenant. There is never an auth-disabled mode.
+- **CI never calls Entra.** The staging deploy adds two smoke checks:
+  - Protected endpoints return 401 without a token.
+  - One merchant-simulator call with a federated token and an HMAC signature succeeds.
+- **Threat model:** `docs/threat-model.md` is updated in the same PR that adds each entry point.
 
 ---
 
@@ -1859,13 +2273,13 @@ On a merchant's first login the frontend calls `POST /api/v1/merchants/me`. The 
 | Consistency | No lost events (outbox); duplicates harmless (inbox); per-payment ordering (keying) | Testcontainers Kafka tests, P11 |
 | Event latency | Review decision → payment captured < 3 s (p95, local) | P5 |
 | Auditability | Append-only audit events (risk), status history + ledger (gateway); every log line has `X-Request-Id` | E5, P1 |
-| Security | API keys hashed; tenant scoping (404 for other merchants); no PAN; input validation; secrets in SSM Parameter Store (never in Git, images or task definitions); Dependabot, CodeQL, Trivy | Tests, review, CI |
+| Security | OIDC tokens validated (signature, `iss`, `tid`, `aud`, `exp`, `nbf`); merchant server calls signed with HMAC (±300 s window); no client secrets (federated credentials); HMAC secrets encrypted at rest; tenant scoping (404 for other merchants); 401/403/429 as Problem Details; auth audit log; rate limits; no PAN; input validation; secrets in SSM Parameter Store (never in Git, images or task definitions); Dependabot, CodeQL, Trivy | Tests, review, CI |
 | Explainability | Reason codes + ML factors on every assessment | E2, E3 |
 | Honesty | Synthetic data, simulated acquirer and illustrative fees labelled in README and demo | Review |
 | LLM isolation | Payment and risk behaviour is identical with the LLM step down; no insight within the decision path | L3 |
 | LLM cost | Per-call token limits and a daily budget; calls stop when the budget is reached | L4, cost alarm |
 | Privacy | No names, emails or card data in prompts, logs or events; pseudonymous IDs only | Prompt allow-list test, review |
-| Access control | Role-based access enforced in every backend; cross-tenant access → 404; tokens never in `localStorage` | Auth tests, Playwright |
+| Access control | App-role access enforced in every backend (Section 14.3); app-only and delegated tokens never interchangeable; cross-tenant access → 404; tokens never in `localStorage`; no tokens or secrets in logs | Security test matrix (Section 14.10), log test, Playwright |
 | Availability (staging) | Usable within 5 minutes of a scheduled or manual start; website and `/sample` available at all times | `make aws-wake`, smoke test |
 | Cost (staging) | About $20–28 per month; AWS Budgets alerts at $15 (forecast) and $25 (actual) | Budgets alerts |
 | Accessibility | WCAG 2.1 AA on the website and web app | Keyboard and contrast checks, review |
@@ -1894,6 +2308,10 @@ On a merchant's first login the frontend calls `POST /api/v1/merchants/me`. The 
 | Cross-account peering or ECR access blocked on the Free plan | Medium | High | Spike before any dependency (RISK-166); public + TLS fallback (Section 19.8) | Jiawei |
 | Bedrock model access not enabled in time | Medium | Medium | Request access during M0; everything is testable with `StubProvider` | Jiawei |
 | Authentication retrofitted onto endpoints designed as open | High | Medium | Contract changes first (Section 6.7); role tests per endpoint; threat model update | Jiawei |
+| AWS Free plan or External ID blocks secretless federation (outbound identity federation, federated credentials in external tenants) | Medium | Medium | Spike RISK-173 before any dependency; certificate (`private_key_jwt`) fallback in SSM; never client secrets | Jiawei |
+| Issuer string differs between discovery and tokens (`ciamlogin.com` vs `login.microsoftonline.com`) | Medium | Medium | Pin the issuer from a real token in RISK-173; explicit `jwk-set-uri`; negative tests on `iss` and `tid` | Jiawei |
+| Identity scope (≈ 43 h, ADR-0014) lands on the critical path | High | High | Holiday buffer used for the first slice; signup-risk (Should) is cut first; gateway parts follow the gateway in M2/M3 | Jiawei |
+| A second cloud vendor (Azure tenant) to own and explain | Low | Medium | One tenant, manual steps in Section 14.8, free features only; no Azure resources beyond Entra | Jiawei |
 | Three services' worth of secrets and config | Medium | Medium | SSM Parameter Store, GitHub OIDC, `.env.example` only, CodeQL and Trivy | Jiawei |
 
 ---
@@ -1902,7 +2320,7 @@ On a merchant's first login the frontend calls `POST /api/v1/merchants/me`. The 
 
 | Theme | Highlights |
 |---|---|
-| Merchant & security | Merchant **webhooks** (signed with HMAC, retries), Redis velocity counters, OpenTelemetry tracing across gateway → risk → ML → LLM, Prometheus + Grafana |
+| Merchant & security | Merchant **webhooks** (signed with HMAC, retries); staff in an Entra workforce tenant with Conditional Access and two-issuer validation; Continuous Access Evaluation; Microsoft Graph automation for merchant client onboarding; shared rate-limit and velocity store (PostgreSQL or Redis) when services scale out; OpenTelemetry tracing across gateway → risk → ML → LLM, Prometheus + Grafana |
 | Payments depth | **3-D Secure / SCA simulation** (PSD2 — highly relevant for EU/Irish payments), daily **settlement & reconciliation** batch (ledger vs acquirer report), multi-acquirer routing with failover |
 | Risk depth | Rule management UI with versioning and shadow mode, SHAP explanations, MLflow model registry, champion/challenger models |
 | AI depth | Prompt evaluation sets and regression tests, prompt comparison in the console, analyst-feedback-driven prompt iteration |
@@ -1929,7 +2347,7 @@ Due dates are tracked in `docs/ROADMAP.md`. Q1–Q9 are carried over from design
 | Q9 | Gateway fallback limit (EUR 100) and illustrative fee (1.4 % + 0.25) — keep? | Jiawei |
 | Q10 | Milestones M0–M5 and their dates in `docs/ROADMAP.md` — sign-off | All |
 | Q11 | *Closed 11 Nov 2026:* the Python services use FastAPI; Django was rejected (ADR-0009) | — |
-| Q12 | Service-to-service authentication once the Risk Engine API requires a JWT (network-only trust, a shared internal header, or Cognito client credentials) | Jiawei |
+| Q12 | *Answered by ADR-0014 (Proposed, 29 Nov 2026):* each calling service has its own app identity (`Risk.Assess`, `Assessments.Read`) and uses client credentials with a federated credential; closes when ADR-0014 is accepted | Jiawei |
 | Q13 | Does Zheng own `llm-insights`? Does its Kafka consumer stay inside the web process or get its own container? | Zheng + Jiawei |
 | Q14 | LLM persistence details: separate `risk_insight` table or latest successful invocation; is a budget skip stored as a row? | Zheng |
 | Q15 | *Closed 14 Nov 2026:* the frontend uses Tailwind CSS + shadcn/ui with our own design tokens; MUI is not used (ADR-0010) | — |
@@ -1941,12 +2359,17 @@ Due dates are tracked in `docs/ROADMAP.md`. Q1–Q9 are carried over from design
 | Q22 | Can a Free-plan account call Bedrock Claude models through cross-Region inference profiles, and how are EBS snapshots automated without DLM? (ADR-0015) | Zheng (Bedrock, RISK-169), Jiawei (snapshots, RISK-108) |
 | Q23 | Do the Free-plan SCPs/RCPs allow cross-account VPC peering and cross-account ECR pulls? (ADR-0017) | Jiawei, Jiajun, Zheng — RISK-166 |
 | Q21 | *Resolved 23 Nov 2026:* the repository is public, so GitHub environment protection is available. `staging` now requires a reviewer (Zheng or Jiajun) with self-review prevented and allows only `main`; `infra/scripts/deployment_gate.py` verifies this before any AWS access. History: private-plan rulesets returned 403 (19 Nov) and required reviewers returned 422 (20 Nov). Branch rulesets on `main` are still to be configured (RISK-101) | Jiawei |
+| Q24 | Team sign-off of ADR-0014: Entra External ID replaces Cognito; role renames (`Analyst`, `Admin`, `Developer`); `X-API-Key` replaced by Bearer + HMAC before H6 | All |
+| Q25 | Frontend sign-in library: MSAL Browser + MSAL React (Microsoft-aligned, `memoryStorage` cache) or keep `oidc-client-ts` (provider-neutral)? Does Jiajun want the backend owner to open the sign-in PR (brief Q2)? | Jiajun |
+| Q26 | HMAC secret storage: master key in SSM Parameter Store with AES-GCM rows (default, free) or AWS Secrets Manager per merchant (brief's suggestion, about USD 0.40 per secret per month)? | Jiawei |
+| Q27 | Local Compose: add a mock OIDC issuer container (brief Q5)? Default: not added until approved | Jiawei |
+| Q28 | `llm-insights` validation library and its service identity (`Assessments.Read`) — confirm the Section 13 changes | Zheng |
 
 ---
 
 ## 19. AWS architecture (staging) — three ECS hosts in three accounts, scheduled start/stop
 
-**Decision (ADR-0007, amended by ADR-0017):** the backend containers run under **ECS on three EC2 Graviton `t4g.small` hosts**. Each host is in a different team member's AWS account, all in **eu-north-1** and the same availability zone (AZ ID `eun1-az1`). The hosts are connected by cross-account VPC peering and started and stopped on one schedule. Managed services stay where they are cheap or free (S3, CloudFront, Cognito, Bedrock, ECR). Production would use Fargate + ALB + Multi-AZ RDS; that is the documented migration path, not the current build. Region: **eu-north-1 (Stockholm)** (ADR-0015).
+**Decision (ADR-0007, amended by ADR-0017):** the backend containers run under **ECS on three EC2 Graviton `t4g.small` hosts**. Each host is in a different team member's AWS account, all in **eu-north-1** and the same availability zone (AZ ID `eun1-az1`). The hosts are connected by cross-account VPC peering and started and stopped on one schedule. Managed services stay where they are cheap or free (S3, CloudFront, Bedrock, ECR; identity moves to Entra External ID outside AWS under ADR-0014, Proposed). Production would use Fargate + ALB + Multi-AZ RDS; that is the documented migration path, not the current build. Region: **eu-north-1 (Stockholm)** (ADR-0015).
 
 Host B and the public entry point run since M0 (23 Nov 2026). Hosts A and C, the peering and the multi-account pipeline are tracked in RISK-164 … RISK-170. Every `terraform plan` is reviewed in a PR, and every `terraform apply` is approved by the owner of that account.
 
@@ -1968,7 +2391,7 @@ Browser ──HTTPS──▶ CloudFront (dxxxx.cloudfront.net)              [acc
  │  /data: postgres              │           └────────────────────────────┘           └────────────────────────────┘
  └───────────────────────────────┘
  Each host: t4g.small (ARM64, 2 GiB), ECS-optimised AL2023, public subnet in AZ ID eun1-az1, its own ECS cluster
- Account B also: ECR (all images) · CloudFront/S3 · Cognito · Budgets · state bucket
+ Account B also: ECR (all images) · CloudFront/S3 · Budgets · state bucket · (identity: Entra External ID, outside AWS)
  Accounts A and C also: Budgets · state bucket · their own scheduler, OIDC deploy role, SSM parameters and log groups
 ```
 
@@ -1978,7 +2401,7 @@ Routes, security-group rules and the fallback are in Section 19.8.
 
 | Concern | Choice | Notes |
 |---|---|---|
-| IaC | **Terraform**, remote state in S3 with S3 native locking; **one root and one state bucket per account**: `envs/staging` (B), `envs/staging-gateway` (A), `envs/staging-ml` (C) | Shared modules: `network`, `ecs-ec2-host`, `ecs-service`, `ecr`, `cdn`, `cognito`, `scheduler`, `observability`, `github-oidc`, `vpc-peering` (RISK-165) |
+| IaC | **Terraform**, remote state in S3 with S3 native locking; **one root and one state bucket per account**: `envs/staging` (B), `envs/staging-gateway` (A), `envs/staging-ml` (C) | Shared modules: `network`, `ecs-ec2-host`, `ecs-service`, `ecr`, `cdn`, `scheduler`, `observability`, `github-oidc`, `vpc-peering` (RISK-165) |
 | Compute | One **t4g.small** On-Demand instance per account (Free plan, ADR-0016/0017), **standalone (not an Auto Scaling Group)** so stop/start keeps its EBS volumes and data | AMI from SSM parameter `/aws/service/ecs/optimized-ami/amazon-linux-2023/arm64/recommended/image_id`; user data registers the host to its account's ECS cluster and mounts `/data` where the host has one; 2 GiB swap file as a safety net |
 | Container orchestration | **ECS on EC2**, one cluster per account, one ECS service per component, **bridge** network mode with static host ports | `minimumHealthyPercent = 0`, `maximumPercent = 100` (one host per service + static ports means a short restart per deploy — accepted). Deployment circuit breaker with rollback |
 | Service-to-service calls | Same host: `http://172.17.0.1:<port>` (docker0). Other host: the peer's **fixed private IP** (`10.42.1.10`, `10.43.1.10`, `10.44.1.10`), set through env vars | Fixed IPs keep task definitions stable without a DNS zone or Service Connect sidecars (about 50 MiB each) |
@@ -1987,7 +2410,7 @@ Routes, security-group rules and the fallback are in Section 19.8.
 | Kafka | **Single-broker KRaft container on host A**, advertised listener `10.43.1.10:9092` | MSK is too costly; outbox tables remain the source of truth |
 | Ingress | **CloudFront** for HTTPS on the default `*.cloudfront.net` domain; nginx on host B is the only public entry and proxies to A and C over peering | CloudFront → origin is HTTP, locked to the CloudFront prefix list + secret header (stored in SSM). Hosts A and C accept no traffic from the internet. No ALB |
 | Static IP | One **Elastic IP** on host B so the CloudFront origin hostname survives stop/start | Hosts A and C use an auto-assigned public IP only for outbound calls (ECR, SSM, CloudWatch, Bedrock); billed only while running |
-| Auth | Cognito user pool (account B), app client, Hosted UI domain; callback/logout URLs = the CloudFront domain + `http://localhost:5173` | Free tier covers this project |
+| Auth | *v3.1, Proposed (ADR-0014):* Microsoft Entra External ID external tenant (outside AWS); SPA redirect URIs = the CloudFront domain + `http://localhost:5173`. In AWS: issuer, audience and client IDs in SSM; outbound identity federation enabled in accounts A and C (spike RISK-173); task roles allow `sts:GetWebIdentityToken` | External ID free up to 50,000 MAU; no SMS add-on |
 | LLM | Amazon Bedrock in account C; the `llm-insights` **task role** allows `bedrock:InvokeModel` only on the chosen inference profile and its foundation models. **No API key** | Default model: Claude Haiku 5.5 through the `eu.` cross-Region inference profile; fallback Amazon Nova Lite in-Region if the Free plan blocks the profile (Section 19.6) |
 | Secrets & config | **SSM Parameter Store** SecureString in each account, injected as ECS task `secrets` | Database passwords for `gateway` and `llm` are generated in the consuming account and handed to the database owner through a password manager's one-time share — never GitHub, chat or email |
 | Access | **No SSH.** SSM Session Manager only (instance role `AmazonSSMManagedInstanceCore`); no port 22 | Each owner reaches their own host |
@@ -2081,6 +2504,7 @@ All three accounts follow these constraints. Each teammate confirms their accoun
 **Verification first (RISK-166).** Before any service depends on it, the three account owners create the peering, then confirm that a TCP connection between the hosts works and that an image pull from account B's ECR succeeds from A and C.
 
 **Fallback if peering or cross-account access is blocked.**
+
 - Elastic IPs on A and C.
 - Security groups admit only the peer Elastic IPs.
 - PostgreSQL `hostssl` + scram, Kafka `SASL_SSL`, TLS between services.
@@ -2124,7 +2548,11 @@ The working agreement for AI coding assistants is the `CLAUDE.md` at the reposit
 | LLM insight | An AI-generated, advisory summary of one risk assessment |
 | StubProvider | Deterministic stand-in for the LLM used locally and in CI |
 | Bedrock Converse API | Amazon Bedrock's model-independent chat API |
-| Cognito group | A named set of users in a Cognito user pool; used here as a role |
+| App role | A role defined on an Entra app registration and delivered in the `roles` claim; assigned to users or to applications (Section 14.2) |
+| Client credentials | OAuth 2.0 grant in which an application gets a token as itself, with no user |
+| Federated identity credential | An Entra trust that accepts a token from an external issuer (AWS, GitHub) instead of a client secret |
+| HMAC | Hash-based message authentication code; here HMAC-SHA256 over a canonical request string (Section 10.4) |
+| `idtyp` | Optional Entra access-token claim; `app` marks an app-only token |
 | PKCE | Proof Key for Code Exchange — makes the OAuth authorisation-code flow safe for browser apps |
 | JWKS | JSON Web Key Set — the public keys used to verify JWT signatures |
 | OIDC (GitHub) | Lets a GitHub Actions run assume an AWS role without stored keys |

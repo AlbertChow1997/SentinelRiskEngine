@@ -24,7 +24,7 @@ the real CI/CD path, so every later milestone is delivered the same way it will 
 | **M0** | Walking skeleton | One hello-world service and the frontend shell deployed to AWS staging through the full pipeline: Terraform, GitHub OIDC, ARM64 images in ECR, approval gate, ECS deploy, S3 + CloudFront, smoke test. Budgets alerts live | **Sun 29 Nov 2026** | Jiawei | **Reached 23 Nov 2026** (deploy run 45254610739) |
 | **M1** | Risk engine + ML | Risk Engine scope of `DESIGN.md` §7 and ML scorer scope of §9; analyst app pages on mocks then on the real API; scenarios E1–E9 pass | **Sun 10 Jan 2027** | Jiawei, Zheng, Jiajun | Proposed |
 | **M2** | Gateway + Kafka | Payment Gateway scope of §10, events and outbox of §11, risk-engine event changes of §7.12; scenarios P1–P14 pass | **Sun 7 Feb 2027** | Jiawei | Proposed |
-| **M3** | Website, auth and dashboards | Public site (`/`, `/sample`, `/pricing`, `/about`), Cognito login and roles, `/product`, role-based `/dashboard`, JWT on ops and analytics endpoints, merchant provisioning | **Sun 21 Feb 2027** | Jiajun, Jiawei | Proposed |
+| **M3** | Website, auth and dashboards | Public site (`/`, `/sample`, `/pricing`, `/about`), OIDC sign-in and app roles (Entra External ID; ADR-0014, Proposed), `/product`, role-based `/dashboard`, JWT on ops and analytics endpoints, merchant provisioning, merchant Bearer + HMAC on the gateway | **Sun 21 Feb 2027** | Jiajun, Jiawei | Proposed |
 | **M4** | LLM insights + console | `llm-insights` service, `risk.insights.v1`, AI summary in the review flow, LLM Console; scenarios L1–L4 pass | **Sun 7 Mar 2027** | Zheng (proposed), Jiajun | Proposed |
 | **M5** | Hardening, ORR, release v1.0 | Runbooks, alarms and dashboard, threat model, ORR checklist passed, demo rehearsed, tag `v1.0.0` | **Sun 21 Mar 2027** | Jiawei, all | Proposed |
 
@@ -35,14 +35,15 @@ in parallel with the backend (Section 3).
 
 | Person | Carried over from design v2.0 | New scope (rough estimate) | Total | Weeks at ~12 h/week |
 |---|---|---|---|---|
-| Jiawei | Risk Engine 26 h + Gateway and events 35 h | Infra and CI/CD ~30 h, Cognito and JWT in two services ~14 h, remaining Terraform modules ~12 h, hardening and ORR ~14 h | ≈ 131 h | ≈ 11 |
+| Jiawei | Risk Engine 26 h + Gateway and events 35 h | Infra and CI/CD ~30 h, identity and authorisation ~57 h (was Cognito and JWT ~14 h; ADR-0014 adds ≈ 43 h), remaining Terraform modules ~12 h, hardening and ORR ~14 h | ≈ 174 h | ≈ 14.5 |
 | Jiajun | Analyst UI 23 h + payments UI 11 h | Website ~30 h, auth, product area and dashboards ~25 h, LLM Console ~12 h | ≈ 101 h | ≈ 8.5 |
 | Zheng | ML scorer 20 h + feedback loop 8 h | LLM Insights ~35 h | ≈ 63 h | ≈ 5.5 |
 
 - The carried-over figures are the backlog estimates in `DESIGN.md` §7.11, §8.6–8.7, §9.9–9.10 and §10.11. The new-scope figures are first estimates and will be replaced by the estimates on the issues.
-- **Jiawei is the critical path.** Eleven weeks of work plus the assessment period and a two-week holiday break gives mid-March.
+- **Jiawei is the critical path.** Eleven weeks of work plus the assessment period and a two-week holiday break gave mid-March. With ADR-0014 it is about 14.5 weeks. Mid-March holds only by using about 20 h of the holiday buffer and cutting Should items (signup-risk first); otherwise M5 moves about two weeks.
 - Zheng has the most slack. Candidates to move from Jiawei to Zheng: the Newman E2E collections, the `ml-scorer` and `llm-insights` CI workflows, and the LLM alarms.
 - Availability (~12 h/week each) is an assumption until Q2 is answered.
+- ADR-0014 (29 Nov 2026, Proposed) adds about 43 h for Jiawei: client credentials, HMAC, isolation, audit, rate limiting, signup-risk and the Entra setup (RISK-171 … RISK-180). About 20 h of it uses the holiday buffer (Section 3). The rest replaces the Cognito work in S9–S12. Signup-risk (RISK-176, ≈ 8 h, Should) is the first item to cut.
 - ADR-0017 (23 Nov 2026) adds about 14 h for Jiawei (RISK-165/166/167/170), 10–12 h for Jiajun (RISK-168) and 10–12 h for Zheng (RISK-169). Hosting work moves partly off the critical path to the teammates.
 
 ## 3. Sprint plan (one-week sprints, Monday–Sunday)
@@ -55,14 +56,14 @@ in parallel with the backend (Section 3).
 | S3 | 30 Nov – 6 Dec | Risk Engine skeleton, schema, repositories | `/sample` on bundled mock data | Shared feature module | H1 (Tue 1 Dec) |
 | S4 | 7 – 13 Dec | Rule engine, customer context *(reduced capacity — assessments, Q7)* | Generated API types, MSW, assessments list | Training and evaluation pipeline | H2 |
 | S5 | 14 – 20 Dec | ML client, aggregator, idempotency *(reduced capacity)* | Assessment detail, review queue | `/v1/score`, explanations, Dockerfile, CI | H3 |
-| — | 21 Dec 2026 – 3 Jan 2027 | **No sprint** — holidays; buffer for anything that slipped | | | |
-| S6 | 4 – 10 Jan 2027 | Review API, stats, seed data, compose | Simulator, dashboard KPIs, tests | Model card, feature parity check | H4, H5 · **M1** |
-| S7 | 11 – 17 Jan | Gateway skeleton, schema, state machine | `/pricing`, `/about`, accessibility pass | Persist scored features | H6 (Tue 12 Jan) |
+| — | 21 Dec 2026 – 3 Jan 2027 | **No sprint** — holidays; buffer for anything that slipped. *Proposed (ADR-0014), Jiawei only, from 25 Dec:* identity slice 1 — RISK-172 contracts, RISK-173 Entra setup and federation spike, RISK-111 Risk Engine resource server and security tests | | | H20 |
+| S6 | 4 – 10 Jan 2027 | Review API, stats, seed data, compose; RISK-174 auth audit log, RISK-175 rate limiting | Simulator, dashboard KPIs, tests | Model card, feature parity check | H4, H5 · **M1** |
+| S7 | 11 – 17 Jan | Gateway skeleton, schema, state machine (built on Bearer + HMAC, not API keys); RISK-176 signup-risk (Should) | `/pricing`, `/about`, accessibility pass | Persist scored features | H6 (Tue 12 Jan) |
 | S8 | 18 – 24 Jan | Idempotency, risk client and fallback, acquirer | Payments list and detail on mocks | Feedback collector | H7, H8 |
-| S9 | 25 – 31 Jan | Capture, cancel, refund; outbox and Kafka; risk events; `cognito` module | Demo checkout; login flow with PKCE | Retraining script; LLM contract draft | H10, H12 |
+| S9 | 25 – 31 Jan | Capture, cancel, refund; outbox and Kafka; risk events; RISK-178 service identities (gateway → Risk Engine) | Demo checkout; login flow with PKCE | Retraining script; LLM contract draft | H10, H12 |
 | S10 | 1 – 7 Feb | Held-payment flow, recovery jobs, ops endpoints, ledger, P1–P14 | `/product` for merchants and analysts | `llm-insights` scaffold, providers | H9 · **M2** |
-| S11 | 8 – 14 Feb | JWT in gateway and risk engine, role tests, merchant provisioning | Role-based `/dashboard` (merchant) | Prompt, output validation, guardrails | H11 (Tue 9 Feb) |
-| S12 | 15 – 21 Feb | Analytics endpoints, tenant scoping tests, threat model | `/dashboard` (analyst), sleeping banner, Playwright | Consumer, persistence, insight API | H13 · **M3** |
+| S11 | 8 – 14 Feb | RISK-177 gateway merchant auth and isolation, RISK-112 merchant provisioning, RISK-179 signing keys and rotation | Role-based `/dashboard` (merchant) | Prompt, output validation, guardrails | H11 (Tue 9 Feb) |
+| S12 | 15 – 21 Feb | Analytics endpoints, tenant scoping tests, threat model; RISK-180 security docs and CI smoke | `/dashboard` (analyst), sleeping banner, Playwright | Consumer, persistence, insight API | H13 · **M3** |
 | S13 | 22 – 28 Feb | `observability` module, alarms, backups | AI summary in review flow, LLM Console table and detail | Invocation, stats and feedback APIs; event | |
 | S14 | 1 – 7 Mar | LLM in staging (Bedrock access, SSM, budget alarm) | LLM Console overview | L1–L4, Bedrock adapter tests | **M4** |
 | S15 | 8 – 14 Mar | Runbooks, ORR checklist, load script | Cross-browser and accessibility fixes | Model card and LLM runbook | Feature freeze (Thu 11 Mar) |
@@ -92,9 +93,19 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-11 (M1 remainder) | Validation, Problem Details and persistence groundwork beyond the merged M0 health scaffold | M1 | Stub, validation and Problem Details in RISK-116 (#56, in review); persistence is RISK-13 |
 | RISK-13 … RISK-21 | Remaining Risk Engine backlog (`DESIGN.md` §7.11); M0 CI is listed separately above | M1 | To do |
 | RISK-70 … RISK-84 | Gateway and event backlog (`DESIGN.md` §10.11) | M2 | To do |
-| RISK-110 | `cognito` module: user pool, groups, app client, Hosted UI domain, test users | M3 | To do |
-| RISK-111 | Resource-server JWT validation and role mapping in gateway and risk engine; role and tenant tests | M3 | To do |
-| RISK-112 | `POST /api/v1/merchants/me`, `cognito_sub` migration, API key management endpoints | M3 | To do |
+| RISK-110 | ~~`cognito` module~~ | M3 | **Withdrawn 29 Nov 2026** (ADR-0014): replaced by RISK-173 |
+| RISK-111 | Risk Engine OAuth 2.0 resource server: `spring-boot-starter-security-oauth2-resource-server`, configurable claims, `JwtAuthenticationConverter`, app-only/delegated rules, request matchers + `@PreAuthorize`, RFC 9457 401/403, security test matrix (`DESIGN.md` §14.6, §14.10); closes threat T18 | M1 (holiday slice) | To do |
+| RISK-112 | `POST /api/v1/merchants/me` with the `merchant_user` link (issuer + `oid`), idempotent under concurrency | M3 | To do |
+| RISK-171 | ADR-0014 and the design update: OIDC identity, Entra External ID, access matrix, HMAC, signup-risk (this change) | M1 | In review |
+| RISK-172 | Contracts: provider-neutral auth wording, OAuth 2.0 `securitySchemes`, roles, Bearer + HMAC replacing `X-API-Key`, signup-assessment, signing-key, merchant-client and audit operations, 401/403/429 Problem Details | M1 (holiday slice) | To do |
+| RISK-173 | Entra External ID tenant and app registrations (`DESIGN.md` §14.8, manual by the owner); spike: outbound identity federation on the Free plan, the AWS token's `sub`, federated credentials in an external tenant, issuer pinning; certificate fallback decision | M1 (holiday slice) | To do |
+| RISK-174 | Auth audit log (`auth_audit_events`, collapsed failures, 30-day retention, `Admin` read endpoint) — Risk Engine first, gateway in RISK-177 | M1 | To do |
+| RISK-175 | Rate limiting (Bucket4j, per client/subject/IP) and auth-failure IP blocking; 429 + `Retry-After`; load script | M1 | To do |
+| RISK-176 | Signup-risk assessment endpoint and rules, synthetic batch report (`DESIGN.md` §7.13) — **Should**, first to cut | M1–M2 | To do |
+| RISK-177 | Gateway merchant edge: Bearer + HMAC verification, `merchant_clients`, merchant resolution, 404 isolation, gateway audit; replaces the API-key filter in RISK-70 | M3 | To do |
+| RISK-178 | Service identities and token client: gateway → Risk Engine (`Risk.Assess`), federated assertion, token caching; merchant simulator with GitHub federation; `llm-insights` reuse with Zheng (RISK-145) | M2 | To do |
+| RISK-179 | HMAC signing keys: create/revoke endpoints, AES-GCM encryption under the SSM master key, key-ID overlap rotation, master-key rotation runbook (Q26) | M3 | To do |
+| RISK-180 | README *Security* section (both flows, role matrix, local development, key rotation, Entra checklist with placeholders); CI/staging 401 smoke test; Terraform variables for issuer, audience and claims | M3 | To do |
 | RISK-113 | Analytics endpoints for the analyst dashboard (contract first) | M3 | To do |
 | RISK-114 | `observability` module: log groups, alarms, dashboard; `pg_dump` and DLM backups | M4 | To do |
 | RISK-164 | Epic: three-account staging (ADR-0017): design, docs, coordination of RISK-165 … RISK-170 | M1 | In review (design PR) |
@@ -117,8 +128,8 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-31 … RISK-38 | Analyst app pages (`DESIGN.md` §8.6), mapped onto the new routes | M1 | To do |
 | RISK-90 … RISK-94 | Payments UI (`DESIGN.md` §8.7) | M2 | To do |
 | RISK-123 | `/pricing` (tiers, fee calculator, FAQ) and `/about` | M3 | To do |
-| RISK-124 | Login and sign-up with PKCE, protected routes, `returnTo`, avatar menu | M3 | To do |
-| RISK-125 | `/product`: merchant area (payments, API keys) and analyst area (review queue) | M3 | To do |
+| RISK-124 | Login and sign-up with PKCE against the Entra External ID user flow (library choice Q25: MSAL proposed), tokens in memory, protected routes, `returnTo`, avatar menu | M3 | To do |
+| RISK-125 | `/product`: merchant area (payments, HMAC signing keys, client IDs) and analyst area (review queue) | M3 | To do |
 | RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | To do |
 | RISK-127 | Sleeping-environment banner; Playwright smoke suite | M3 | To do |
 | RISK-128 | AI summary panel with feedback in the review flow | M4 | To do |
@@ -137,7 +148,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-142 | `LlmProvider`, `StubProvider`, `BedrockProvider` with stubbed boto3 tests | M4 | To do |
 | RISK-143 | Versioned prompts, rendering with a field allow-list, Pydantic output validation | M4 | To do |
 | RISK-144 | Kafka consumer, selection and sampling, idempotency, budget guard, persistence | M4 | To do |
-| RISK-145 | Insight, invocation, stats and feedback APIs; JWT authentication and role permissions | M4 | To do |
+| RISK-145 | Insight, invocation, stats and feedback APIs; OIDC JWT validation and app-role permissions (`DESIGN.md` §14); `Assessments.Read` service identity for Risk Engine reads (with RISK-178) | M4 | To do |
 | RISK-146 | `RiskInsightGenerated` event; scenarios L1–L4 | M4 | To do |
 | RISK-163 | Model card, `llm-insights` and `ml-scorer` runbooks | M5 | To do |
 | RISK-169 | Staging host C (ml) in Zheng's own AWS account: confirm Region and plan, state bucket and budgets, `envs/staging-ml` (network, host, ECS cluster, scheduler, OIDC deploy role), peering, ml-scorer service; later llm-insights task role, Bedrock model access and ml-feedback (ADR-0017) | M1 (ml-scorer) · M4 (LLM) | To do |
@@ -157,7 +168,8 @@ Definitions are in `DESIGN.md` §3.2. All dates are **Proposed**.
 | H6 | All | Gateway API + event contract frozen | Tue 12 Jan 2027 | RISK-90, RISK-96 |
 | H7 | Jiawei → Jiajun | Gateway in compose with seed merchants | Sun 24 Jan 2027 | RISK-91 … 93 |
 | H8 | Jiawei → Zheng | `payments.events.v1` carrying real events | Sun 24 Jan 2027 | RISK-96 |
-| H10 | Jiawei → Jiajun | Cognito pool, app client, one test user per role | Sun 31 Jan 2027 | RISK-124 |
+| H10 | Jiawei → Jiajun | Entra External ID SPA registration, sign-up user flow, one test user per role | Sun 31 Jan 2027 | RISK-124 |
+| H20 | Jiawei → All | Entra tenant and `sentinel-api` registration ready; federation spike result (RISK-173) | Sun 3 Jan 2027 | RISK-111 staging, RISK-178, RISK-124 |
 | H12 | Jiawei → Zheng | `risk.assessments.v1` carrying real events; Bedrock model access enabled | Sun 31 Jan 2027 | RISK-144 |
 | H9 | All | P1–P14 pass | Sat 6 Feb 2027 | M2 |
 | H11 | All | LLM Insights API + `risk.insights.v1` frozen | Tue 9 Feb 2027 | RISK-128, RISK-129 |
@@ -173,7 +185,7 @@ Three-account staging (ADR-0017): RISK-166 ← RISK-165 and H14; RISK-168/169 se
 gateway on host A ← RISK-170; llm-insights on host C ← RISK-170 and Bedrock access.
 
 Ticket dependencies carried over from design v2.0: RISK-74 ← RISK-11/17; RISK-78 ← RISK-82; RISK-83 ← RISK-77;
-RISK-91/92 ← RISK-79; RISK-96 ← RISK-77. New: RISK-111 ← RISK-100 and RISK-110; RISK-124 ← RISK-110;
+RISK-91/92 ← RISK-79; RISK-96 ← RISK-77. New: RISK-111 ← RISK-100 and RISK-172 (staging issuer: RISK-173); RISK-124 ← RISK-173; RISK-177 ← RISK-70 and RISK-172; RISK-178 ← RISK-173; RISK-179 ← RISK-177;
 RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 
 ## 6. Progress log
@@ -186,7 +198,8 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 11 Nov 2026 | Tracking moved from Jira to GitHub Issues and a GitHub Project; `RISK-<n>` stays as the backlog ID (Section 8). MIT licence added. |
 | 11 Nov 2026 | Schedule re-planned into milestones M0–M5 (this document). Old dates (29 Nov, 13 Dec) withdrawn. Awaiting team sign-off. |
 | 13 Nov 2026 | `contracts/openapi-ml-scorer-v1.yaml` written (RISK-140): `POST /v1/score`, `GET /v1/model-info`, `GET /health`. Q16 closed. Freezes at H1 (Tue 1 Dec). |
-| 23 Nov 2026 | **Staging moves to three hosts in three accounts (ADR-0017).** Host B (engine, Jiawei) stays; host A (gateway + Kafka) is configured by Jiajun and host C (ML + LLM) by Zheng, each in their own AWS account in eu-north-1, joined by VPC peering (spike RISK-166 first). Images stay in account B's ECR; one pipeline assumes a role per account. LLM: Bedrock with a task role, Claude Haiku 5.5 via the `eu.` profile (Q19 closed). New items RISK-164 … RISK-170; hand-offs H14–H19. All dates Proposed. |
+| 29 Nov 2026 | **Identity redesign proposed (ADR-0014, RISK-171).** Following the owner's change brief, staging moves from Amazon Cognito to Microsoft Entra External ID behind provider-agnostic OIDC resource servers. Changes: app roles; client credentials with federated credentials (no secrets); merchant Bearer + HMAC replacing `X-API-Key`; per-merchant isolation, audit log, rate limiting and a signup-risk endpoint. New items RISK-171 … RISK-180; RISK-110 withdrawn; holiday slice from 25 Dec. Milestone dates unchanged; awaiting team sign-off (Q24). |
+| 26 Nov 2026 | Automatic dependency updates removed Host B (engine, Jiawei) stays; host A (gateway + Kafka) is configured by Jiajun and host C (ML + LLM) by Zheng, each in their own AWS account in eu-north-1, joined by VPC peering (spike RISK-166 first). Images stay in account B's ECR; one pipeline assumes a role per account. LLM: Bedrock with a task role, Claude Haiku 5.5 via the `eu.` profile (Q19 closed). New items RISK-164 … RISK-170; hand-offs H14–H19. All dates Proposed. |
 | 23 Nov 2026 | **M0 walking skeleton reached.** Deploy run 45254610739 (approved by Zheng) published risk-engine and nginx to the ECS host and the frontend to S3/CloudFront; smoke and independent checks pass (`/` 200, `/api/health` UP via CloudFront, origin closed to direct access). Four first-deploy fixes: #89 OIDC immutable subject, #90 DescribeTaskDefinition on `*`, #91 wait for rollout completion, #92 nginx map hash size. Repository made public for the environment reviewer gate (Q21). |
 | 23 Nov 2026 | First apply: bootstrap (state bucket, budget alerts) done; staging stopped at 55/64 because the Free plan refuses t4g.medium. Host set to t4g.small for M0 (ADR-0016); the full stack needs the Paid plan or an x86 type before M1 (RISK-108). |
 | 23 Nov 2026 | RISK-106 re-lands the RISK-103 ECS platform from `main` with the #30 review fixes; #29's foundation fixes go first in a separate PR. Development schedule set to every day 19:00-02:00 Europe/Dublin; RISK-117 (#80, M5) restores the daytime demo window. |
@@ -212,6 +225,7 @@ See [the acceptance-criteria audit](reviews/2026-11-19-bootstrap-readiness.md). 
 | Frontend scope (website + app + console ≈ 100 h) exceeds one person's capacity | Medium | M3 or M4 slips | `/docs` and prompt comparison are Could; `/pricing` and `/about` are small and can move after M3 |
 | Private repository on a plan without rulesets, required code-owner review or environment reviewers | Medium | No date impact, but the review and approval gates become convention rather than enforcement | Check Q21; deployment fails closed and deploy credentials default off until a real gate or separately approved equivalent exists |
 | Contract changes after a freeze | Medium | Rework in two components | Freeze points H1, H6, H11; additive-only rule; `oasdiff` in CI |
+| Identity scope (ADR-0014, ≈ 43 h) and the holiday slice compete with M1 | High | M1 slips by up to one week | Holiday slice uses buffer only; signup-risk (Should) is cut first; gateway parts wait for the gateway (M2/M3); spike RISK-173 de-risks federation before code depends on it |
 
 ## 8. Tracking setup: GitHub Issues + GitHub Project (tech lead)
 
