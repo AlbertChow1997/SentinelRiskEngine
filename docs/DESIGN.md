@@ -1013,12 +1013,14 @@ ml-scorer/
 ├── src/ml_scorer/
 │   ├── api/main.py          # FastAPI app, routes, startup model loading
 │   ├── api/schemas.py       # Pydantic models = openapi-ml-scorer-v1.yaml
+│   ├── context.py           # customerContext from earlier rows, same rules as §7.4 (training data only)
+│   ├── synthetic.py         # synthetic dataset generator (seeded); training/generate_data.py is its CLI
 │   ├── features.py          # build_features(request) -> feature vector  (used by BOTH training and serving)
 │   ├── explain.py           # top-3 factors
 │   ├── model_store.py       # load model.joblib + metadata.json
 │   └── settings.py
 ├── training/
-│   ├── generate_data.py     # synthetic dataset, fixed seed
+│   ├── generate_data.py     # CLI: writes data/transactions.csv + .meta.json (git-ignored)
 │   ├── train.py             # train + evaluate + save artefacts
 │   └── evaluate.py          # metrics + report
 ├── models/                  # model.joblib, metadata.json (small; or build in Docker)
@@ -1040,6 +1042,19 @@ The dataset must be **reproducible** (seed 42) and **honest**: README, `/v1/mode
   3. **Foreign + night** — different country from usual, 00:00–05:00.
   4. **New customer, high amount** — no history and amount in the top 5 %.
   5. **Noise** — ~10 % of fraud looks normal; ~1 % of legitimate rows look suspicious (keeps the model honest, avoids a perfect score).
+
+**As built (RISK-51).** `uv run python training/generate_data.py` (seed 42) writes `data/transactions.csv` and `data/transactions.meta.json`; `data/` is git-ignored. Default run: 100,000 rows, 4,957 customers with at least one transaction, 500 merchants, 60 days from 1 Sep 2026, fraud rate 2.00 %, about 1 s.
+
+| Pattern | Share of fraud | As generated |
+|---|---|---|
+| Amount spike | 30 % | 8–30× the customer's mean amount, at least 7 days after their first day |
+| Burst | 25 % | Groups of 5–8 rows within 55 minutes; every row in the group is fraud |
+| Foreign + night | 25 % | Non-home country (including the illustrative high-risk list), 00:00–04:59 UTC |
+| New customer, high amount | 10 % | A fresh customer's only row, above the legitimate 95th percentile |
+| Hidden (noise) | 10 % | Drawn exactly like the customer's normal behaviour |
+| Suspicious legitimate | 1 % of legitimate rows (label 0) | A 5–15× purchase, or a trip with night-time spending |
+
+Context columns follow §7.4 with these precise rules, which the Java builder should match: windows are `[t − w, t)`, so rows at the same instant don't see each other; `avgAmount30d` is the exact cent average rounded half-up to 2 decimals; `minutesSinceLastTxn` is whole minutes rounded down; a tie in `usualCountryCode` goes to the alphabetically first code. All amounts are EUR. The `fraud_pattern` column is for analysis and tests only and is never a feature.
 
 ### 9.4 Features (`features.py`)
 

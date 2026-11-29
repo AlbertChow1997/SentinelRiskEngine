@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). Training (`training/`) and `/v1/score` arrive in RISK-51 … RISK-54.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). Features, training and `/v1/score` arrive in RISK-52 … RISK-54.
 
 ## Staging
 
@@ -32,6 +32,7 @@ uv run ruff format --check .                               # format check (drop 
 uv run mypy .                                              # types
 uv run pytest                                              # tests, including the model smoke test
 uv run uvicorn ml_scorer.api.main:app --reload --port 8000 # local server
+uv run python training/generate_data.py                    # synthetic data -> data/transactions.csv (git-ignored)
 uv run python training/train.py                            # train, evaluate and write models/ and reports/
 ```
 
@@ -42,7 +43,8 @@ uv run python training/train.py                            # train, evaluate and
 - Load the model once at startup (FastAPI lifespan). If loading fails, `/health` reports `modelLoaded: false` and `/v1/score` returns 503.
 - Pydantic models in `api/schemas.py` match the contract exactly; JSON is camelCase. Ignore unknown fields in requests and events (`extra="ignore"`).
 - `score = round(fraudProbability × 100)`.
-- The dataset is reproducible (seed 42) and **synthetic**; say so wherever metrics appear.
+- The dataset is reproducible (seed 42) and **synthetic**; say so wherever metrics appear. Never commit generated data (`data/` is ignored).
+- pandas 3 infers string columns and turns `None` into `NaN`; use an explicit `dtype=object` where `None` must survive.
 - Time-based train/test split. Report PR-AUC as the main metric.
 - The feedback collector is a separate process and container. It must never slow down scoring.
 - Type hints everywhere. Settings via `pydantic-settings`.
@@ -50,6 +52,7 @@ uv run python training/train.py                            # train, evaluate and
 
 ## Tests
 
+- `test_context.py` / `test_synthetic.py`: context windows and boundaries, no future data (brute-force check), reproducibility, dataset shape.
 - `test_features.py`: null-context handling, ratio fallback, night-flag edges.
 - `test_api.py`: valid request → 200 and schema-valid; invalid currency → 422; model missing → 503.
 - `test_model_smoke.py`: train on 2,000 generated rows and check the pipeline runs end to end.
