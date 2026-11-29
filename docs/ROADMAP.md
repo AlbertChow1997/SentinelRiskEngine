@@ -102,6 +102,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-166 | Spike with Jiajun and Zheng: cross-account VPC peering and ECR pulls on the Free plan; decide peering or the public + TLS fallback | M1 | To do |
 | RISK-167 | Multi-account delivery: per-account OIDC roles in `deploy-staging.yml`, wake/sleep/status across accounts, smoke checks through every host | M1 | To do |
 | RISK-170 | PostgreSQL 18 service on host B: databases `sentinel`, `gateway`, `llm`, one login per service, access from hosts A and C only | M1 | To do |
+| RISK-181 | Pin third-party GitHub Actions to full commit SHAs (CodeQL `actions/unpinned-tag` alerts #1–#5, #7); record the rule in `CLAUDE.md` §8 and D20; SHAs reviewed once per milestone (#126) | M1 | To do |
 | RISK-160 | Runbooks for gateway and risk engine, ORR checklist run, threat model review | M5 | To do |
 | RISK-161 | Release `v1.0.0`: changelog, release notes, demo script | M5 | To do |
 
