@@ -131,7 +131,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | Key | Summary | Milestone | Status |
 |---|---|---|---|
 | RISK-140 | Write `openapi-ml-scorer-v1.yaml` | Bootstrap | Done |
-| RISK-50 … RISK-57 | ML scorer backlog (`DESIGN.md` §9.9); RISK-50 done (#113), RISK-51 and RISK-52 in review | M1 | In progress |
+| RISK-50 … RISK-57 | ML scorer backlog (`DESIGN.md` §9.9); RISK-50 done (#113), RISK-51, RISK-52 and RISK-53 in review | M1 | In progress |
 | RISK-95 … RISK-98 | ML feedback loop (`DESIGN.md` §9.10) | M2 | To do |
 | RISK-141 | `llm-insights` FastAPI scaffold, settings, health, Alembic baseline, `ci-llm.yml` | M4 | To do |
 | RISK-142 | `LlmProvider`, `StubProvider`, `BedrockProvider` with stubbed boto3 tests | M4 | To do |
@@ -186,6 +186,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 11 Nov 2026 | Tracking moved from Jira to GitHub Issues and a GitHub Project; `RISK-<n>` stays as the backlog ID (Section 8). MIT licence added. |
 | 11 Nov 2026 | Schedule re-planned into milestones M0–M5 (this document). Old dates (29 Nov, 13 Dec) withdrawn. Awaiting team sign-off. |
 | 13 Nov 2026 | `contracts/openapi-ml-scorer-v1.yaml` written (RISK-140): `POST /v1/score`, `GET /v1/model-info`, `GET /health`. Q16 closed. Freezes at H1 (Tue 1 Dec). |
+| 29 Nov 2026 | Training pipeline (RISK-53): time-based split (48 / 12 days), HistGradientBoosting with fraud weighted ×3 vs a LogisticRegression baseline. On the synthetic default data: PR-AUC 0.794 (baseline 0.744), recall 0.780 at score ≥ 50 — the §9.5 bar is met. Report in `ml-scorer/reports/`; model artefacts git-ignored until RISK-54 decides how the image gets them. |
 | 29 Nov 2026 | Shared feature module (RISK-52): `build_features()` computes the ten §9.4 features for both training and `/v1/score`, with null-context fallbacks; a parity test checks that the batch and request paths agree. The parity check against real Risk Engine context waits for H4 (RISK-15). |
 | 29 Nov 2026 | Synthetic data generator (RISK-51): seeded, 100,000 rows / ~5,000 customers / 500 merchants / 60 days / 2 % fraud with five documented patterns; customer context computed from earlier rows only with the §7.4 windows. Rounding and tie rules recorded in `DESIGN.md` §9.3 for the Java context builder. |
 | 29 Nov 2026 | `ml-scorer` scaffold (RISK-50) rebased onto `main` and opened for review: uv project (Python 3.12), Pydantic schemas checked against the contract in tests, `/health`, `/v1/model-info` stub, ARM64 Dockerfile, `ci-ml.yml`. Dependabot entries left out pending #112 (D20). |
