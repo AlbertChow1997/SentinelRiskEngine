@@ -37,3 +37,12 @@ Update, 23 November 2026 (RISK-109): main has contained the JWT contracts since
 PR #26, so the hash-matched exceptions could no longer apply. The
 `contracts/compatibility/` files and the exception branch of
 `check-breaking.sh` were removed; every breaking change now fails the check.
+
+Update, 29 November 2026 (RISK-171): ADR-0014 (Proposed) replaces Cognito with
+provider-agnostic OIDC validation, using Microsoft Entra External ID in staging.
+Once ADR-0014 is accepted, the Cognito-specific rules above (`token_use`,
+`client_id`, `cognito:groups`) become configuration examples. RISK-172 rewrites the
+contract wording. It also replaces the gateway's `X-API-Key` with a Bearer token
+plus an HMAC signature. That is a breaking change made before the contract
+freezes, under the same rules as this ADR. Q12 is answered by app identities that
+use client credentials.

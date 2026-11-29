@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Purpose** | Why each technology was chosen: one comparison table per decision, the chosen option, the ADR that records it and when to look again |
-| **Last updated** | 19 Nov 2026 |
+| **Last updated** | 29 Nov 2026 |
 | **Update when** | Any new dependency, service, cloud resource or replacement — in the same PR as the change |
 
 **Status values.** *Accepted* — agreed and in force.
@@ -23,7 +23,7 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | D04 | Messaging | Self-hosted Kafka (single broker, KRaft) | Accepted | 0004, 0006 (to write) |
 | D05 | Container platform | ECS on EC2 | Accepted | [0007](adr/0007-single-host-ecs-staging.md) |
 | D06 | Infrastructure as code | Terraform | Accepted | [0011](adr/0011-terraform-staging-foundation.md) |
-| D07 | Identity provider | Amazon Cognito | Accepted | 0014 (reserved; to write) |
+| D07 | Identity provider | Provider-agnostic OIDC resource servers; Microsoft Entra External ID (one external tenant) in staging. Replaces Amazon Cognito | Proposed (29 Nov 2026) | [0014](adr/0014-oidc-identity-entra-external-id.md) |
 | D08 | LLM access | Amazon Bedrock with an ECS task role (no API key); Claude Haiku 5.5 via the `eu.` profile, Nova Lite fallback | Accepted | 0013 (to write), [0017](adr/0017-three-account-staging-hosts.md) |
 | D09 | Frontend UI kit | Tailwind CSS + shadcn/ui (Radix) with own design tokens, Motion, TanStack Table, Recharts | Accepted | [0010](adr/0010-frontend-ui-kit.md) |
 | D10 | CI/CD | GitHub Actions | Accepted | [0008](adr/0008-core-technology-stack.md) |
@@ -36,6 +36,8 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | D17 | Work tracking | GitHub Issues + GitHub Projects | Accepted | — (process tooling; recorded here) |
 | D18 | AWS Region | eu-north-1 (project-locked) | Accepted | [0015](adr/0015-staging-region-eu-north-1.md) |
 | D19 | Network between the staging accounts | Cross-account VPC peering (verify first); public + TLS fallback | Accepted, pending spike RISK-166 | [0017](adr/0017-three-account-staging-hosts.md) |
+| D21 | Machine-to-machine credentials | OAuth 2.0 client credentials with federated identity credentials (AWS outbound identity federation, GitHub OIDC); certificate fallback; no client secrets. Merchant calls also HMAC-signed | Proposed (29 Nov 2026), pending spike RISK-173 | [0014](adr/0014-oidc-identity-entra-external-id.md) |
+| D22 | Rate limiting and velocity store | Bucket4j in-memory buckets behind an interface; signup velocity counted in PostgreSQL; no Redis | Proposed (29 Nov 2026) | [0014](adr/0014-oidc-identity-entra-external-id.md) |
 
 ## ADR index
 
@@ -56,7 +58,7 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | [0015](adr/0015-staging-region-eu-north-1.md) | Run staging in eu-north-1, the AWS project's locked Region | Accepted | RISK-107; amends ADR-0007 |
 | [0016](adr/0016-free-plan-instance-size.md) | Run the staging host on t4g.small while on the Free plan | Accepted; option 4 reversed by ADR-0017 | RISK-108; amends ADR-0007 |
 | [0017](adr/0017-three-account-staging-hosts.md) | Run staging on three hosts in three AWS accounts | Accepted (peering pending RISK-166) | RISK-164; amends ADR-0007 and ADR-0016 |
-| 0014 | Amazon Cognito as identity provider | Accepted | Reserved for M3; 0012 is the existing JWT contract ADR |
+| [0014](adr/0014-oidc-identity-entra-external-id.md) | Provider-agnostic OIDC resource servers, with Microsoft Entra External ID in staging (replaces the reserved Cognito ADR) | Proposed | RISK-171; amends ADR-0012 |
 | 0013 | Amazon Bedrock for LLM access | Accepted | to be written at M4 |
 
 Design v2.0 numbered the tech-stack ADR 0001. ADR-0001 is now "Record architecture decisions" and the stack decision moved to 0008
@@ -132,14 +134,29 @@ Design v2.0 numbered the tech-stack ADR 0001. ADR-0001 is now "Record architectu
 
 ## D07 — Identity provider
 
+*Re-decided 29 Nov 2026 (ADR-0014, Proposed). The earlier choice, Amazon Cognito, was never built: RISK-110 had not started.*
+
 | Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
 |---|---|---|---|---|---|
-| **Amazon Cognito** | Good: user pool, groups as roles, Hosted UI, standard OIDC and JWKS for Spring Security and Python | Medium (its configuration has quirks) | Free tier covers this project | Good on AWS | None to run; one shared dev/staging pool |
-| Auth0 | Best developer experience | Low | Free tier, but a second vendor and account | Strong | None to run |
-| Keycloak | Full control, runs locally | Medium–high | Free, but needs ~500 MB+ on a 4 GB host | Strong in enterprise | We would run, upgrade and back it up |
+| **Microsoft Entra External ID (external tenant) behind provider-agnostic resource servers** | Strong: self-service sign-up, app roles in `roles`, v2 access tokens, client credentials, federated credentials for workloads; services depend only on standard OIDC | Medium: a second portal (Entra admin centre); issuer and claim details to verify | Free up to 50,000 MAU; needs a linked Azure subscription; SMS MFA is a paid add-on (not used) | Very strong: the Microsoft identity platform and its standards (OAuth 2.0, OIDC, MSAL) are widely used in Irish and EU enterprises | None to run; one shared dev/staging tenant; manual setup (`DESIGN.md` §14.8) |
+| Amazon Cognito (previous choice) | Good: user pool, groups, Hosted UI, standard OIDC | Medium (configuration quirks; access tokens have no `aud`) | Free tier covers this project | Good on AWS | None to run; vendor-specific claims (`cognito:groups`) leak into authorisation code unless abstracted |
+| Entra ID workforce tenant only | Good for staff; **no consumer self-service sign-up** for merchants | Medium | Free tier | Very strong | Removes merchant sign-up from the product |
+| Two issuers (External ID for merchants, workforce for staff) | Most realistic enterprise split | High: two issuers, multi-issuer resolver, more tests | Free tiers | Very strong | Two tenants to own — the documented production path |
+| Auth0 | Best developer experience | Low | Free tier, second vendor | Strong | None to run |
+| Keycloak / own authorization server | Full control, runs locally | Medium–high | Free, but ~500 MB+ on a 2 GiB host | Strong in enterprise | We would store passwords and run, patch and back it up — ruled out by the change brief |
 
-**Chosen:** Amazon Cognito. **Why:** no container on the host and no second vendor. **Trade-off:** local development depends on the shared cloud pool.
-**Review:** M3.
+**Chosen:** Entra External ID in staging, behind resource servers that validate any OIDC issuer by configuration (roles, client-ID and subject claims configurable; Cognito kept as a documented example).
+**Why:**
+- It keeps merchant self-service sign-up.
+- It follows the Microsoft identity platform's guidance: app roles, `idtyp` for app-only tokens, `oid` + `tid` as the user key, and workload identity federation.
+- The services are no longer tied to one vendor.
+
+**Trade-offs:**
+- An Azure tenant is an external dependency of an AWS-hosted system.
+- The issuer string must be pinned from a real token.
+- Local development still depends on the shared tenant, or on a mock issuer (Q27).
+
+**Review:** after spike RISK-173, and again at M3.
 
 ## D08 — LLM access
 
@@ -291,3 +308,27 @@ both ways is overhead with no benefit. The `RISK-<n>` keys stay as backlog IDs i
 
 **Chosen:** cross-account VPC peering with fixed host IPs (ADR-0017), verified in RISK-166 before anything depends on it. The public + TLS option is the fallback.
 **Review:** after the RISK-166 spike.
+
+## D21 — Machine-to-machine credentials
+
+| Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
+|---|---|---|---|---|---|
+| **Client credentials with federated identity credentials** (ECS: AWS IAM outbound identity federation, `sts:GetWebIdentityToken`; CI: GitHub OIDC) | Strong: no secret exists; short-lived assertions; Microsoft's recommended workload pattern | Medium–high: two trust configurations; claim formats to verify | Free | Very strong: workload identity federation is current Microsoft and AWS practice | Low once set up; unverified on the AWS Free plan and in External ID external tenants (RISK-173) |
+| Client credentials with a certificate (`private_key_jwt`) | Good: supported everywhere | Medium | Free (SSM SecureString) | Strong | Certificate rotation before expiry |
+| Client credentials with a client secret (the brief's literal option) | Works | Low | Secrets Manager ≈ $0.40/secret/month, or SSM free | Common but discouraged by Microsoft | Secret rotation; leak risk |
+| Network-only trust or a shared internal header (old Q12 options) | Weak: anything on the network is trusted | Low | Free | Weak | Hidden coupling; no attribution |
+
+**Chosen:** client credentials with federated identity credentials, and a certificate fallback. Client secrets are not used anywhere. Merchant server calls also carry an HMAC-SHA256 signature with a key ID and a ±300 s window (`DESIGN.md` §10.4).
+**Review:** after spike RISK-173.
+
+## D22 — Rate limiting and velocity store
+
+| Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
+|---|---|---|---|---|---|
+| **Bucket4j in-memory buckets + PostgreSQL velocity queries** | Good: each service runs as one ECS task, so in-memory buckets are exact; velocity windows survive the nightly stop | Low | Free | Good: Bucket4j is the common Java choice | None extra |
+| Bucket4j with its PostgreSQL (JDBC) backend | Good when a service has more than one task | Low–medium | Free | Good | Extra writes on every request |
+| Redis / ElastiCache | Standard shared store for many replicas | Medium | ElastiCache costs money; a Redis container needs memory on a 2 GiB host | Strong | Another stateful service |
+| nginx `limit_req` only | Cheap per-IP limits at the edge | Low | Free | Moderate | Cannot see client IDs inside tokens; kept as an optional outer layer |
+
+**Chosen:** Bucket4j in-memory buckets behind a `RateLimiter` interface, and PostgreSQL `COUNT` queries for the signup velocity rules. The exact Bucket4j version is chosen and checked against Spring Boot 4 in RISK-175.
+**Revisit:** when any service runs more than one task. Move to the JDBC backend first, then Redis if needed.
