@@ -10,7 +10,7 @@ turns payment outcome events into training labels.
 | **Port** | 8000 (`ml-feedback` has no port) |
 | **Contract** | `contracts/openapi-ml-scorer-v1.yaml` (API 1.0.0, not frozen until H1) |
 | **Design** | `docs/DESIGN.md` §9; framework decision in `docs/adr/0009-fastapi-for-python-services.md` |
-| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. Synthetic data generator (RISK-51). Shared feature module `build_features()` (RISK-52). `/v1/score` arrives in RISK-54 |
+| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. Synthetic data generator (RISK-51). Shared feature module `build_features()` (RISK-52). Training pipeline and [evaluation report](reports/model-report.md) (RISK-53). `/v1/score` arrives in RISK-54 |
 
 The model is trained on **synthetic data**. The README, `/v1/model-info` and the model card must all say so.
 
@@ -53,3 +53,15 @@ columns (`txn_count_1h`, `txn_count_24h`, `avg_amount_30d`, `minutes_since_last_
 The context columns are computed from each customer's earlier rows only, with the Risk Engine's windows
 (`DESIGN.md` §7.4). Fraud patterns, their shares and the exact rounding rules are in `DESIGN.md` §9.3 and the
 `ml_scorer.synthetic` docstring.
+
+## Training and evaluation
+
+```bash
+uv run python training/generate_data.py   # data/transactions.csv + .meta.json
+uv run python training/train.py           # models/ (git-ignored) + reports/, ~1 s
+```
+
+The model is a `HistGradientBoostingClassifier` on the ten `build_features()` features, trained on the first 48 days
+and tested on the last 12, with a `LogisticRegression` baseline. Results, the acceptance check (`DESIGN.md` §9.5),
+confusion matrices, recall per fraud pattern and the PR curve are in [reports/model-report.md](reports/model-report.md).
+**The metrics describe synthetic data only.** `train.py` exits with status 1 if the model misses the bar.
