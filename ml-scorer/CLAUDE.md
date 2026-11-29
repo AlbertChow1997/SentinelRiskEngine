@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Not scaffolded yet. The commands below are the target once RISK-50 lands; until then `make test-ml` prints "skipped".
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). Training (`training/`) and `/v1/score` arrive in RISK-51 … RISK-54.
 
 ## Staging
 
@@ -19,7 +19,8 @@ calls it at `http://10.44.1.10:8000` over VPC peering; host C takes no internet 
 - Python 3.12, managed with **uv** (`pyproject.toml` + `uv.lock`).
 - **FastAPI + Pydantic v2** (camelCase aliases), served by Uvicorn (ADR-0009). The scorer is stateless: no database.
 - pandas, NumPy, scikit-learn (`HistGradientBoostingClassifier`), joblib; `confluent-kafka` for the feedback collector.
-- pytest, httpx `TestClient`, ruff (lint + format), mypy.
+- pytest with FastAPI's `TestClient` (needs `httpx2`; Starlette 1.x deprecates `httpx`), ruff (lint + format), mypy (strict, pydantic plugin).
+- `to_camel` turns digit suffixes into capitals (`txn_count_1h` → `txnCount1H`); give such fields an explicit `alias`. `tests/test_contract.py` catches mismatches.
 - **Pin versions in the scaffold PR after checking current documentation**; do not rely on memory for library APIs.
 
 ## Commands
