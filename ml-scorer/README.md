@@ -10,7 +10,7 @@ turns payment outcome events into training labels.
 | **Port** | 8000 (`ml-feedback` has no port) |
 | **Contract** | `contracts/openapi-ml-scorer-v1.yaml` (API 1.0.0, not frozen until H1) |
 | **Design** | `docs/DESIGN.md` §9; framework decision in `docs/adr/0009-fastapi-for-python-services.md` |
-| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. `/v1/score` arrives in RISK-54 |
+| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. Synthetic data generator (RISK-51). `/v1/score` arrives in RISK-54 |
 
 The model is trained on **synthetic data**. The README, `/v1/model-info` and the model card must all say so.
 
@@ -24,3 +24,32 @@ uv run pytest                                              # tests, including th
 uv run uvicorn ml_scorer.api.main:app --reload --port 8000 # http://localhost:8000/health
 docker build --platform linux/arm64 -t ml-scorer .         # the image deployed to the ARM64 host
 ```
+
+## Synthetic training data
+
+**All data here is synthetic.** IDs are generated labels (`syn-cust-00001`), amounts come from distributions, and no
+row describes a real person, card or payment. Generated files go to `data/`, which is git-ignored: regenerate them,
+never commit them.
+
+```bash
+uv run python training/generate_data.py                                  # defaults below, ~1 s
+uv run python training/generate_data.py --rows 2000 --out data/small.csv # small set for quick experiments
+```
+
+| Option | Default | |
+|---|---|---|
+| `--rows` | 100000 | Total transactions |
+| `--customers` | 5000 | Includes one fresh customer per `new_customer_high_amount` fraud row |
+| `--merchants` | 500 | |
+| `--days` | 60 | From 2026-09-01 00:00 UTC |
+| `--fraud-rate` | 0.02 | Share of rows labelled fraud |
+| `--seed` | 42 | Same seed, byte-identical output |
+| `--out` | `data/transactions.csv` | Metadata is written next to it as `<name>.meta.json` |
+
+**Output:** one CSV row per transaction, sorted by time. Columns: `transaction_id`, `customer_id`, `merchant_id`,
+`transaction_time` (ISO 8601 UTC), `amount` (EUR, 2 decimals), `currency`, `country_code`, the six customer-context
+columns (`txn_count_1h`, `txn_count_24h`, `avg_amount_30d`, `minutes_since_last_txn`, `usual_country_code`,
+`is_new_customer`; empty when null), `is_fraud` (0/1) and `fraud_pattern` (analysis only, never a feature).
+The context columns are computed from each customer's earlier rows only, with the Risk Engine's windows
+(`DESIGN.md` §7.4). Fraud patterns, their shares and the exact rounding rules are in `DESIGN.md` §9.3 and the
+`ml_scorer.synthetic` docstring.
