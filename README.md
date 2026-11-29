@@ -9,9 +9,20 @@ Sentinel Pay simulates an enterprise fintech product: a **payment gateway** that
 the way a large engineering organisation would: design docs, architecture decision records, small reviewed pull requests,
 CI/CD, infrastructure as code and operational readiness reviews.
 
-**Status:** the Risk Engine M0 skeleton provides health checks, request correlation, JSON logs and a container build.
-Other services are not scaffolded yet. Documents, contracts and shared tooling are in place.
-See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+## Live site
+
+**🌐 [d3aso5251rtpo6.cloudfront.net](https://d3aso5251rtpo6.cloudfront.net)** is the AWS staging environment, deployed only through the CI/CD pipeline.
+
+| What | Availability | Notes |
+|---|---|---|
+| Website ([`/`](https://d3aso5251rtpo6.cloudfront.net)) | Always on (S3 + CloudFront) | The homepage is live; the other pages are placeholders until milestone M3 |
+| API ([`/api/health`](https://d3aso5251rtpo6.cloudfront.net/api/health)) | On a schedule, to keep costs low | Every day 19:00–02:00 Irish time while in development; Mon–Fri 09:00–23:00 from M5. Outside the window the backend is stopped and the API does not answer |
+
+**Status:** milestone M0 (walking skeleton) was reached on 23 Nov 2026. The Risk Engine skeleton and the website are
+deployed to AWS staging through the full pipeline: Terraform, GitHub OIDC, ARM64 images, an approval gate, ECS, S3 and
+CloudFront. The Risk Engine skeleton covers health checks, request correlation, JSON logs and a validated assessment stub.
+The ML scorer is scaffolded (RISK-50); the gateway, LLM insights and sign-in come in later milestones. See
+[`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Architecture
 
