@@ -10,7 +10,7 @@ turns payment outcome events into training labels.
 | **Port** | 8000 (`ml-feedback` has no port) |
 | **Contract** | `contracts/openapi-ml-scorer-v1.yaml` (API 1.0.0, not frozen until H1) |
 | **Design** | `docs/DESIGN.md` §9; framework decision in `docs/adr/0009-fastapi-for-python-services.md` |
-| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. Synthetic data generator (RISK-51). `/v1/score` arrives in RISK-54 |
+| **Status** | Scaffold (RISK-50): `/health` and `/v1/model-info` respond; no model yet, so `/v1/model-info` returns 503 `MODEL_NOT_LOADED`. Synthetic data generator (RISK-51). Shared feature module `build_features()` (RISK-52). `/v1/score` arrives in RISK-54 |
 
 The model is trained on **synthetic data**. The README, `/v1/model-info` and the model card must all say so.
 

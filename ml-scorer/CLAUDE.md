@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). Features, training and `/v1/score` arrive in RISK-52 … RISK-54.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). Training and `/v1/score` arrive in RISK-53 and RISK-54.
 
 ## Staging
 
