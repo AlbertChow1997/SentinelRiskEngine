@@ -1016,15 +1016,17 @@ ml-scorer/
 │   ├── context.py           # customerContext from earlier rows, same rules as §7.4 (training data only)
 │   ├── synthetic.py         # synthetic dataset generator (seeded); training/generate_data.py is its CLI
 │   ├── features.py          # build_features(request) -> feature vector  (used by BOTH training and serving)
+│   ├── scoring.py           # to_score(): round(probability × 100), halves up (training and serving)
+│   ├── training.py          # time split, fit model + baseline, evaluate, write artefacts
+│   ├── report.py            # markdown report + PR curve (training only; needs matplotlib)
 │   ├── explain.py           # top-3 factors
 │   ├── model_store.py       # load model.joblib + metadata.json
 │   └── settings.py
 ├── training/
 │   ├── generate_data.py     # CLI: writes data/transactions.csv + .meta.json (git-ignored)
-│   ├── train.py             # train + evaluate + save artefacts
-│   └── evaluate.py          # metrics + report
-├── models/                  # model.joblib, metadata.json (small; or build in Docker)
-├── reports/                 # evaluation report (markdown + PR curve PNG)
+│   └── train.py             # CLI: train + evaluate + write models/ and reports/
+├── models/                  # model.joblib, metadata.json (git-ignored; rebuilt by train.py)
+├── reports/                 # evaluation report (markdown + PR curve PNG), committed
 ├── tests/
 └── Dockerfile
 ```
@@ -1081,6 +1083,14 @@ Context columns follow §7.4 with these precise rules, which the Java builder sh
 - Report: ROC-AUC, **PR-AUC** (main metric for imbalanced data), precision/recall at score 50 and 70, confusion matrix, PR curve.
 - v1.0 acceptance bar (on synthetic test set): PR-AUC ≥ 0.6 and recall ≥ 0.7 at score ≥ 50. If results look *too* good (PR-AUC > 0.98), the synthetic patterns are too easy — add noise.
 - Artefacts: `model.joblib` + `metadata.json` (`modelVersion` e.g. `hgb-1.0.0`, `trainedAt`, `features`, `metrics`, `trainingData`).
+
+**As built (RISK-53).** `uv run python training/train.py` reads `data/transactions.csv` and its `.meta.json`, trains on rows before day 48 (`start + 48 d`, from the metadata) and tests on the rest. It writes `models/model.joblib` + `models/metadata.json` and `reports/model-report.md` + `reports/pr-curve.png`, and exits non-zero if the bar is missed.
+
+- **Class weight.** Fraud rows weigh 3× a legitimate row (`FRAUD_CLASS_WEIGHT`). Unweighted, the model reached PR-AUC 0.769 but recall 0.654 at score ≥ 50, below the bar; ×3 gives 0.794 / 0.780 with precision 0.731. The weight lifts probabilities a little (mean 0.028 against a 1.9 % test fraud rate), so `fraudProbability` ranks risk and is **not calibrated**. Calibration is a v1.1 candidate. The baseline gets the same weight.
+- **Scores** in every metric are `to_score(p)` = ⌊100p + 0.5⌋ (halves up, not Python's banker's `round()`); `/v1/score` must use the same function.
+- **Result on the default data (seed 42):** PR-AUC 0.794 vs baseline 0.744; ROC-AUC 0.935 (baseline 0.937 — PR-AUC is the deciding metric); precision/recall 0.731/0.780 at ≥ 50 and 0.827/0.667 at ≥ 70. Every pattern except `hidden` is caught at ≥ 0.69 recall; `hidden` is 0, as designed.
+- **`metadata.json`** holds the `ModelInfo` fields (validated against the contract in tests) plus `baseline`, `split`, `fraudClassWeight`, `generatorVersion` and `sklearnVersion` (joblib files only load reliably with the scikit-learn version that wrote them).
+- **Artefacts are not committed.** `models/` is git-ignored; how the image gets a model (train in the Docker build, about 2 s, or copy a CI artefact) is decided in RISK-54. The report is committed so reviewers can read the numbers.
 
 ### 9.6 Explanations (`explain.py`) — v1 heuristic
 

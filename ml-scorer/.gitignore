@@ -1,2 +1,5 @@
 # Generated synthetic datasets: regenerate with training/generate_data.py, never commit.
 /data/
+
+# Trained model artefacts: rebuild with training/train.py, never commit (DESIGN.md 9.2).
+/models/

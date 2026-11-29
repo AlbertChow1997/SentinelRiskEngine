@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). Training and `/v1/score` arrive in RISK-53 and RISK-54.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. `/v1/score` arrives in RISK-54.
 
 ## Staging
 
@@ -44,6 +44,8 @@ uv run python training/train.py                            # train, evaluate and
 - Pydantic models in `api/schemas.py` match the contract exactly; JSON is camelCase. Ignore unknown fields in requests and events (`extra="ignore"`).
 - `score = round(fraudProbability × 100)`.
 - The dataset is reproducible (seed 42) and **synthetic**; say so wherever metrics appear. Never commit generated data (`data/` is ignored).
+- `report.py` needs matplotlib (dev group only). The API must never import it, or the runtime image breaks.
+- `models/` is git-ignored; `reports/` is committed. Rerun `train.py` and commit the report when the model changes.
 - pandas 3 infers string columns and turns `None` into `NaN`; use an explicit `dtype=object` where `None` must survive.
 - Time-based train/test split. Report PR-AUC as the main metric.
 - The feedback collector is a separate process and container. It must never slow down scoring.
@@ -55,6 +57,7 @@ uv run python training/train.py                            # train, evaluate and
 - `test_context.py` / `test_synthetic.py`: context windows and boundaries, no future data (brute-force check), reproducibility, dataset shape.
 - `test_features.py`: null-context handling, ratio fallback, night-flag edges.
 - `test_api.py`: valid request → 200 and schema-valid; invalid currency → 422; model missing → 503.
+- `test_training.py`: score rounding, time split, metrics on known values, guard errors.
 - `test_model_smoke.py`: train on 2,000 generated rows and check the pipeline runs end to end.
 - Contract check: responses validate against `contracts/openapi-ml-scorer-v1.yaml`.
 - Latency: p95 under 50 ms, measured in a test and recorded in the report.
