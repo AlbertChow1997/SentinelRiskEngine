@@ -1070,6 +1070,8 @@ Context columns follow §7.4 with these precise rules, which the Java builder sh
 | `isNewCustomer` | context |
 | `isHighRiskCountry` | own list, kept in sync with backend config |
 
+**As built (RISK-52).** `build_features(frame)` takes a frame of transactions with their context (snake_case columns, as the generator writes them) and returns the ten features as `float64` columns in the order above; booleans are 0/1. `/v1/score` turns its request into a one-row frame with `request_frame()` and calls the same function. Rules beyond the table: a zero `avgAmount30d` is treated like null (ratio 1.0); `isNight` is hours 0–5 inclusive, so 05:59 is night and 06:00 is not; `countryMismatch` is 0 when `usualCountryCode` is null (no history, which `isNewCustomer` already says); timestamps with an offset are converted to UTC and naive ones are read as UTC. `HIGH_RISK_COUNTRIES` mirrors the illustrative backend list (`KP, IR, SY, RU`, §7); a test pins the list, so any change to it is deliberate and should be made on both sides together. A parity test checks that the batch path and the request path (via camelCase JSON) give identical features for generated rows; the same check against real Risk Engine context runs once H4 (RISK-15) delivers a sample.
+
 **One function, two callers:** `build_features()` is used by `train.py` and by `/v1/score`. This prevents training–serving skew — a classic ML production bug and a good interview talking point.
 
 ### 9.5 Model & evaluation
