@@ -980,6 +980,20 @@ frontend/src/
 
 **Top navigation bar.** Left: logo, **Product**, **Sample**, **Dashboard** (only when logged in), **About us**, **Pricing**. Right: **Log in** (text button) and **Sign up** (primary button). When logged in, the right side shows an avatar menu with role, settings and logout.
 
+**App pages mapped onto the new routes (Proposed, RISK-33).** The pages of Section 8.2 live under `/product`, and the old `/` dashboard KPIs move to the analyst variant of `/dashboard`:
+
+| Section 8.2 page | New route | Ticket | Status |
+|---|---|---|---|
+| Dashboard (KPIs) | `/dashboard` (analyst / admin) | RISK-36 | To do |
+| Assessments | `/product/assessments` | RISK-33 | Built (date-range filter follows) |
+| Assessment detail | `/product/assessments/:id` | RISK-34 | To do |
+| Review queue | `/product/review` | RISK-35 | To do |
+| Transaction simulator | `/product/simulate` | RISK-32 | To do |
+| Blocklist | `/product/blocklist` | RISK-38 (Should) | To do |
+| Settings | avatar menu → `/settings` (reviewer identity comes from login, RISK-124) | RISK-35 | To do |
+
+Until login exists (RISK-124), these pages are reachable without signing in and run against the MSW mock risk engine in development (`VITE_USE_MOCKS=true`). They are not linked from the navigation yet. The list keeps its filters, sort and page in the URL query string (`?decision=REVIEW&sort=riskScore,desc&page=2`), so a view can be bookmarked, shared and restored with the Back button; the page number in the URL is 1-based while the API's is 0-based.
+
 #### 8.8.3 Behaviour that crosses components
 
 - **AI summaries** appear on the review queue and the assessment detail, always labelled *"AI-generated, advisory"*, with thumbs up/down feedback (Section 6.6). A missing summary is a normal state, not an error.
