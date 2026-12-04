@@ -116,7 +116,8 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-122 | `/sample`: scenario player on a bundled mock dataset | M3 | To do |
 | RISK-31 | Generated API types (risk engine, gateway, LLM insights), `openapi-fetch` clients, MSW mock risk engine with fixtures | M1 | In review |
 | RISK-33 | Assessments list at `/product/assessments`: server-side paging, filters and sort in the URL (TanStack Table v9); route mapping for the app pages (`DESIGN.md` §8.8.2) | M1 | In review |
-| RISK-32, RISK-34 … RISK-38 | Remaining analyst app pages (`DESIGN.md` §8.2), on the routes in §8.8.2 | M1 | To do |
+| RISK-34 | Assessment detail at `/product/assessments/:id`: score breakdown, rule hits, ML factors, review, audit trail, degraded and not-found states | M1 | In review |
+| RISK-32, RISK-35 … RISK-38 | Remaining analyst app pages (`DESIGN.md` §8.2), on the routes in §8.8.2 | M1 | To do |
 | RISK-90 … RISK-94 | Payments UI (`DESIGN.md` §8.7) | M2 | To do |
 | RISK-123 | `/pricing` (tiers, fee calculator, FAQ) and `/about` | M3 | To do |
 | RISK-124 | Login and sign-up with PKCE, protected routes, `returnTo`, avatar menu | M3 | To do |
