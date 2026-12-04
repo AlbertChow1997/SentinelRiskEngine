@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { RiskAssessment } from '@/api/types'
+import { DEMO_REVIEWER } from '@/auth/useReviewer'
 import { createAssessmentFixtures } from '@/mocks/fixtures/assessments'
 import { expectNoAxeViolations } from '@/test/axe'
 import { startMockServer } from '@/test/mockServer'
@@ -107,5 +109,21 @@ describe('AssessmentDetailPage', () => {
     const { container } = await open(fixture((x) => x.review != null && x.ruleHits.length > 0))
     await within(screen.getByRole('region', { name: 'Audit trail' })).findByText('Reviewed')
     await expectNoAxeViolations(container)
+  })
+})
+
+describe('AssessmentDetailPage review actions', () => {
+  it('reviews a pending case from the detail page', async () => {
+    const user = userEvent.setup()
+    await open(fixture((x) => x.status === 'PENDING_REVIEW'))
+
+    const review = screen.getByRole('region', { name: 'Review' })
+    await user.click(within(review).getByRole('button', { name: /^Decline / }))
+    await user.click(screen.getByRole('button', { name: 'Decline payment' }))
+
+    expect(await within(review).findByText(DEMO_REVIEWER)).toBeInTheDocument()
+    expect(within(review).getByText('Decline')).toBeInTheDocument()
+    const audit = screen.getByRole('region', { name: 'Audit trail' })
+    expect(await within(audit).findByText('Reviewed')).toBeInTheDocument()
   })
 })
