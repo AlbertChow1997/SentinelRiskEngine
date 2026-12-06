@@ -36,6 +36,7 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | D17 | Work tracking | GitHub Issues + GitHub Projects | Accepted | — (process tooling; recorded here) |
 | D18 | AWS Region | eu-north-1 (project-locked) | Accepted | [0015](adr/0015-staging-region-eu-north-1.md) |
 | D19 | Network between the staging accounts | Cross-account VPC peering (verify first); public + TLS fallback | Accepted, pending spike RISK-166 | [0017](adr/0017-three-account-staging-hosts.md) |
+| D20 | Dependency updates | Manual upgrades by the component owner; no Dependabot; weekly Trivy known-vulnerability scan | Accepted (26 Nov 2026; scan added in RISK-182) | — (process; recorded here) |
 
 ## ADR index
 
@@ -94,7 +95,7 @@ Design v2.0 numbered the tech-stack ADR 0001. ADR-0001 is now "Record architectu
 | MySQL | Would work; weaker JSON and constraint story for this design | Low | Free | Strong | Similar |
 | DynamoDB | Poor fit: the ledger, the state machine and the outbox rely on multi-row relational transactions and ad-hoc queries | High — data modelling by access pattern | Pay per request; cheap at demo volume | Strong on AWS | Lowest (managed) |
 
-**Chosen:** PostgreSQL 18, one database per service (`sentinel`, `gateway`, `llm`), explicitly confirmed by the owner on 16 Nov 2026 (ADR-0008). Local, integration-test and staging database versions follow this baseline. The official image volume mounts at `/var/lib/postgresql`. Major upgrades require an explicit decision; Dependabot remains within 18. **Review:** before any major upgrade.
+**Chosen:** PostgreSQL 18, one database per service (`sentinel`, `gateway`, `llm`), explicitly confirmed by the owner on 16 Nov 2026 (ADR-0008). Local, integration-test and staging database versions follow this baseline. The official image volume mounts at `/var/lib/postgresql`. Major upgrades require an explicit decision; minor updates within 18 are applied by hand (D20). **Review:** before any major upgrade.
 
 ## D04 — Messaging
 
@@ -291,3 +292,38 @@ both ways is overhead with no benefit. The `RISK-<n>` keys stay as backlog IDs i
 
 **Chosen:** cross-account VPC peering with fixed host IPs (ADR-0017), verified in RISK-166 before anything depends on it. The public + TLS option is the fallback.
 **Review:** after the RISK-166 spike.
+
+## D20 — Dependency updates
+
+| Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
+|---|---|---|---|---|---|
+| **Manual upgrades by the component owner** | Good for a three-person project: every upgrade is a deliberate, reviewed change with release notes read | Low | Free | Shows dependency ownership and judgement | A review per milestone; vulnerable versions can linger between reviews |
+| Dependabot version updates (used until 26 Nov 2026) | Keeps everything current automatically | Low | Free | Common | A batch of PRs every week (six in one week), each needing a review; noisy for a small team |
+| Renovate | Like Dependabot, with richer grouping and schedules | Medium | Free | Common | Still automated PRs to review; another app to configure |
+
+**Chosen:** manual upgrades (decided by the tech lead on 26 Nov 2026), with a scheduled known-vulnerability scan as the safety net (RISK-182, added after the #112 review).
+
+- `.github/dependabot.yml` was removed. The open Dependabot PRs #106–#111 were closed, and so was #105, our config PR that paused TypeScript major updates, because it was no longer needed. Version-update PRs opened before the removal (#132–#136) are closed when it merges; an owner reopens any upgrade worth keeping as a normal PR.
+- **Repository settings, not code.** Dependabot security updates and Dependabot alerts are both off, under *Settings → Advanced Security → Dependabot*. To check:
+  - `gh api repos/AlbertChow1997/SentinelRiskEngine/automated-security-fixes` returns `{"enabled":false,…}`.
+  - `gh api repos/AlbertChow1997/SentinelRiskEngine/vulnerability-alerts` returns 404 while alerts are off.
+
+  Changing either one is a decision recorded here.
+- **Known-vulnerability scan.** `dependency-scan.yml` runs Trivy `fs` (the same pinned image as the other workflows) over `package-lock.json`, `uv.lock` and the Maven POMs.
+  - Maven dependencies are first resolved into `~/.m2` with the Maven Wrapper, then scanned offline. This gives a complete transitive tree and avoids Maven Central rate limits.
+  - It runs on PRs that change those files, on pushes to `main`, every Monday at 06:17 UTC, and on demand.
+  - A HIGH or CRITICAL vulnerability that has a fixed version fails the run. The component owner then opens a manual upgrade PR.
+
+| Ecosystem | Owner | Review once per milestone | Known-vulnerability signal |
+|---|---|---|---|
+| npm (`frontend/`) | Jiajun | `npm outdated` | `dependency-scan.yml` (`package-lock.json`) |
+| Python / uv (`ml-scorer/`, `llm-insights/`) | Zheng | `uv pip list --outdated` | `dependency-scan.yml` (`uv.lock`) |
+| Maven (`backend/`, `payment-gateway/`) | Jiawei | `./mvnw versions:display-dependency-updates` | `dependency-scan.yml` (POMs, transitive dependencies resolved) |
+| Terraform and providers (`infra/terraform/`) | Jiawei | `terraform init -upgrade` in a branch | None for provider CVEs; read the release notes. `trivy config` checks our settings only |
+| GitHub Actions (`.github/workflows/`) | Jiawei | Review the pinned versions (commit SHAs once RISK-181 lands) against the actions' releases | None. CodeQL flags unpinned references, not vulnerable versions |
+| Container base images (`backend/`, `infra/nginx/`, `ml-scorer/` Dockerfiles) | Owner of the component | Check the tags on Docker Hub / GHCR | `trivy image` in `deploy-staging.yml`, for the images it builds (risk-engine and nginx today; more as services join the pipeline) |
+| Compose images (`postgres`, `apache/kafka`, `kafka-ui`) | Jiawei | Check the tags; `kafka-ui` uses `latest` and is local only | None until they run through the pipeline |
+
+The ecosystems with no CVE signal (Terraform providers, Actions, compose images) are accepted gaps for a demo environment. Their only control is the per-milestone review.
+
+**Review:** at M5, or if a known vulnerability stays unfixed for more than a sprint.
