@@ -7,6 +7,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- RISK-182: `dependency-scan.yml`, a Trivy known-vulnerability scan of `package-lock.json`, `uv.lock` and the Maven POMs. It runs on PRs, on `main` and weekly, and fails on HIGH/CRITICAL findings that have a fix. It replaces the safety net Dependabot provided.
 - RISK-116: Risk Engine `POST /api/v1/risk-assessments` stub (fixed, contract-valid assessment), Bean Validation and RFC 9457 Problem Details (`code`, field `errors`; 400/404/409/500); responses are validated against the OpenAPI contract in tests. Unauthenticated until RISK-111 (threat model T18).
 - Frontend dev and preview servers route `/api` exactly like the staging nginx origin (`frontend/api-proxy.ts`), with a test that fails if the two drift apart.
 - RISK-106: ECS host, reusable ECS service and start/stop scheduler modules, and confirmed wake/sleep/status scripts (re-landed from #30 with its review fixes). Development schedule: every day 19:00-02:00 Europe/Dublin (demo window returns in RISK-117).
@@ -43,5 +44,5 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 
-- Automatic dependency updates: `.github/dependabot.yml` is deleted and dependencies are upgraded by hand by the component owner (`TECH_DECISIONS.md` D20).
+- RISK-182: automatic dependency updates. `.github/dependabot.yml` is deleted, and dependencies are upgraded by hand by the component owner, with an owner and review command per ecosystem (`TECH_DECISIONS.md` D20).
 - RISK-109: obsolete contract compatibility exceptions (`contracts/compatibility/`) and the unused `OASDIFF` Makefile variable.

@@ -88,7 +88,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-104 | `cdn` module (S3 + CloudFront + origin rules), nginx reverse proxy with the secret header | M0 | In progress; configuration and proxy tests, live CDN pending |
 | RISK-105 | `deploy-staging.yml`: OIDC, ARM64 build, Trivy, ECR, approval gate, ECS deploy, S3 sync, smoke test | M0 | In progress; pipeline on `main`, first live deployment after the approved apply |
 | RISK-11 (M0 subset) | Health-only backend scaffold, request IDs, JSON logs, tests and ARM64 container (#6) | M0 | In review |
-| RISK-12 | Backend CI: Java 21 verify, coverage/test artifacts and Maven Dependabot (#7) | M0 | In review |
+| RISK-12 | Backend CI: Java 21 verify and coverage/test artifacts (#7); its Maven Dependabot updates were removed by RISK-182 | M0 | In review |
 | RISK-11 (M1 remainder) | Validation, Problem Details and persistence groundwork beyond the merged M0 health scaffold | M1 | Stub, validation and Problem Details in RISK-116 (#56, in review); persistence is RISK-13 |
 | RISK-13 … RISK-21 | Remaining Risk Engine backlog (`DESIGN.md` §7.11); M0 CI is listed separately above | M1 | To do |
 | RISK-70 … RISK-84 | Gateway and event backlog (`DESIGN.md` §10.11) | M2 | To do |
@@ -102,6 +102,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-166 | Spike with Jiajun and Zheng: cross-account VPC peering and ECR pulls on the Free plan; decide peering or the public + TLS fallback | M1 | To do |
 | RISK-167 | Multi-account delivery: per-account OIDC roles in `deploy-staging.yml`, wake/sleep/status across accounts, smoke checks through every host | M1 | To do |
 | RISK-170 | PostgreSQL 18 service on host B: databases `sentinel`, `gateway`, `llm`, one login per service, access from hosts A and C only | M1 | To do |
+| RISK-182 | Replace Dependabot: remove `dependabot.yml`, add `dependency-scan.yml` (Trivy `fs` over npm, uv and Maven; per PR, on `main` and weekly), name an owner and review command per ecosystem in D20 (#138) | M1 | In review (#112) |
 | RISK-160 | Runbooks for gateway and risk engine, ORR checklist run, threat model review | M5 | To do |
 | RISK-161 | Release `v1.0.0`: changelog, release notes, demo script | M5 | To do |
 
@@ -187,7 +188,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 11 Nov 2026 | Schedule re-planned into milestones M0–M5 (this document). Old dates (29 Nov, 13 Dec) withdrawn. Awaiting team sign-off. |
 | 13 Nov 2026 | `contracts/openapi-ml-scorer-v1.yaml` written (RISK-140): `POST /v1/score`, `GET /v1/model-info`, `GET /health`. Q16 closed. Freezes at H1 (Tue 1 Dec). |
 | 29 Nov 2026 | `ml-scorer` scaffold (RISK-50) rebased onto `main` and opened for review: uv project (Python 3.12), Pydantic schemas checked against the contract in tests, `/health`, `/v1/model-info` stub, ARM64 Dockerfile, `ci-ml.yml`. Dependabot entries left out pending #112 (D20). |
-| 26 Nov 2026 | Automatic dependency updates removed (D20): `dependabot.yml` deleted, Dependabot PRs #106–#111 and #105 closed. Owners upgrade by hand once per milestone. |
+| 26 Nov 2026 | Automatic dependency updates removed (D20): `dependabot.yml` deleted, Dependabot PRs #106–#111 closed (and our TypeScript-pause config PR #105). Owners upgrade by hand once per milestone. The #112 review added a weekly Trivy known-vulnerability scan and an owner per ecosystem (RISK-182, 6 Dec). |
 | 23 Nov 2026 | **Staging moves to three hosts in three accounts (ADR-0017).** Host B (engine, Jiawei) stays; host A (gateway + Kafka) is configured by Jiajun and host C (ML + LLM) by Zheng, each in their own AWS account in eu-north-1, joined by VPC peering (spike RISK-166 first). Images stay in account B's ECR; one pipeline assumes a role per account. LLM: Bedrock with a task role, Claude Haiku 5.5 via the `eu.` profile (Q19 closed). New items RISK-164 … RISK-170; hand-offs H14–H19. All dates Proposed. |
 | 23 Nov 2026 | **M0 walking skeleton reached.** Deploy run 45254610739 (approved by Zheng) published risk-engine and nginx to the ECS host and the frontend to S3/CloudFront; smoke and independent checks pass (`/` 200, `/api/health` UP via CloudFront, origin closed to direct access). Four first-deploy fixes: #89 OIDC immutable subject, #90 DescribeTaskDefinition on `*`, #91 wait for rollout completion, #92 nginx map hash size. Repository made public for the environment reviewer gate (Q21). |
 | 23 Nov 2026 | First apply: bootstrap (state bucket, budget alerts) done; staging stopped at 55/64 because the Free plan refuses t4g.medium. Host set to t4g.small for M0 (ADR-0016); the full stack needs the Paid plan or an x86 type before M1 (RISK-108). |

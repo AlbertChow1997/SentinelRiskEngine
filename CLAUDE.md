@@ -263,7 +263,12 @@ host B 10.42.1.10 ◀──peering──▶ host A 10.43.1.10 ◀──peering�
 
 Also:
 
-- **No automatic dependency updates** (D20, 26 Nov 2026). Dependabot version and security-update PRs are off and there is no `dependabot.yml`. The component owner upgrades a dependency by hand, in its own PR (one issue → one PR): read the release notes, run the component's checks, and record major versions in `TECH_DECISIONS.md`. Owners review their dependencies once per milestone (`npm outdated`, `./mvnw versions:display-dependency-updates`, `uv pip list --outdated`, `terraform init -upgrade` in a branch). Vulnerabilities are still caught by Trivy (images, Terraform) and CodeQL; a HIGH/CRITICAL finding is fixed by a manual upgrade PR.
+- **No automatic dependency updates** (D20, 26 Nov 2026; RISK-182). There is no `dependabot.yml`.
+  - Dependabot security updates and alerts are off in the repository settings. These are settings, not code; `TECH_DECISIONS.md` D20 says how to check them.
+  - Each component owner upgrades dependencies by hand, in its own PR (one issue → one PR): read the release notes, run the component's checks, and record major versions in `TECH_DECISIONS.md`.
+  - Owners review their dependencies once per milestone. D20 lists the owner and command for each ecosystem, including GitHub Actions and container images.
+- **Known-vulnerability scan:** `dependency-scan.yml` runs Trivy `fs` over `package-lock.json`, `uv.lock` and the Maven POMs. It runs on PRs that touch them, on pushes to `main` and every Monday. A HIGH/CRITICAL finding with a fix fails the run, and the owner fixes it with a manual upgrade PR.
+- **What the scan does not cover:** CodeQL analyses only our own code; `trivy config` checks only Terraform settings; `trivy image` scans only the images that `deploy-staging.yml` builds. Actions, compose images and Terraform providers have no CVE scan; their owners review them each milestone (D20).
 - **Releases:** semantic version tags `vX.Y.Z`, generated release notes, and `CHANGELOG.md`.
 - **Branch ruleset on `main`:** PR required, 1 approval, CODEOWNERS review, all required checks green, linear history (squash merge), no force-push.
 
