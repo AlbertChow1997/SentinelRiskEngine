@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateTime, formatMoney } from './format'
+import { formatCount, formatDateTime, formatMoney, formatPercent } from './format'
 
 describe('formatMoney', () => {
   it('uses the transaction currency', () => {
@@ -16,5 +16,21 @@ describe('formatDateTime', () => {
   it('formats in the requested time zone', () => {
     expect(formatDateTime('2026-11-27T12:05:00Z', 'UTC')).toBe('27 Nov 2026, 12:05')
     expect(formatDateTime('2026-11-27T12:05:00Z', 'Europe/Stockholm')).toBe('27 Nov 2026, 13:05')
+  })
+})
+
+describe('formatCount', () => {
+  it('writes counts in full below 10,000 and compact above', () => {
+    expect(formatCount(0)).toBe('0')
+    expect(formatCount(1284)).toBe('1,284')
+    expect(formatCount(12_900)).toBe('12.9K')
+  })
+})
+
+describe('formatPercent', () => {
+  it('keeps at most one decimal', () => {
+    expect(formatPercent(0.237)).toBe('23.7%')
+    expect(formatPercent(0.5)).toBe('50%')
+    expect(formatPercent(1 / 3)).toBe('33.3%')
   })
 })

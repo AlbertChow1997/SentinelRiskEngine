@@ -80,7 +80,7 @@ function decide(riskScore: number): RiskDecision {
   return 'APPROVE'
 }
 
-function buildAssessment(index: number, random: () => number): RiskAssessment {
+function buildAssessment(index: number, random: () => number, anchor: number): RiskAssessment {
   const ruleHits = ruleCatalogue.filter(() => random() < 0.22)
   if (index % 17 === 5) ruleHits.unshift(blocklistHit)
   const ruleScore = Math.min(
@@ -97,7 +97,7 @@ function buildAssessment(index: number, random: () => number): RiskAssessment {
       : Math.round(0.5 * ruleScore + 0.5 * mlScore)
   const decision = hardDecline ? 'DECLINE' : decide(riskScore)
 
-  const assessedAt = new Date(Date.parse(FIXTURES_NOW) - index * 37 * 60_000)
+  const assessedAt = new Date(anchor - index * 37 * 60_000)
   const reviewed = decision === 'REVIEW' && index % 2 === 0
   const reviewDecision = random() < 0.5 ? 'APPROVE' : 'DECLINE'
   const country = countries[Math.floor(random() * countries.length)] ?? 'IE'
@@ -139,7 +139,8 @@ function buildAssessment(index: number, random: () => number): RiskAssessment {
           decision: reviewDecision,
           reviewer: reviewers[index % reviewers.length] ?? 'analyst-01',
           note: 'Checked the customer history.',
-          reviewedAt: new Date(assessedAt.getTime() + 20 * 60_000).toISOString(),
+          // Never after the anchor, so mock mode shows no review from the future.
+          reviewedAt: new Date(Math.min(assessedAt.getTime() + 20 * 60_000, anchor)).toISOString(),
         }
       : null,
     assessedAt: assessedAt.toISOString(),
@@ -148,10 +149,18 @@ function buildAssessment(index: number, random: () => number): RiskAssessment {
   }
 }
 
-/** A fresh, independent copy of the fixture set, so handlers can mutate it per test. */
-export function createAssessmentFixtures(): RiskAssessment[] {
+/**
+ * A fresh, independent copy of the fixture set, so handlers can mutate it per test. The newest
+ * assessment is at `anchor` and the rest go back 37 minutes each (about 31 hours in all). Tests
+ * keep the fixed default; mock mode in the browser anchors them at the current time, so the
+ * dashboard's "last 24 hours" window has data.
+ */
+export function createAssessmentFixtures(anchor: string = FIXTURES_NOW): RiskAssessment[] {
   const random = seededRandom(20261127)
-  return Array.from({ length: FIXTURE_COUNT }, (_, index) => buildAssessment(index, random))
+  const anchorMs = Date.parse(anchor)
+  return Array.from({ length: FIXTURE_COUNT }, (_, index) =>
+    buildAssessment(index, random, anchorMs),
+  )
 }
 
 /** The audit trail the risk engine would have written for one assessment. */

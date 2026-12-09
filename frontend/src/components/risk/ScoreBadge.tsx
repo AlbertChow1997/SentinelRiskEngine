@@ -1,12 +1,6 @@
-import { CircleAlert, CircleCheck, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { scoreBand, scoreBandLabel, type ScoreBand } from './scoreBand'
-
-const bandIcon: Record<ScoreBand, LucideIcon> = {
-  low: CircleCheck,
-  medium: TriangleAlert,
-  high: CircleAlert,
-}
+import { bandIcon } from './riskStyles'
+import { scoreBand, scoreBandLabel } from './scoreBand'
 
 interface ScoreBadgeProps {
   score: number

@@ -862,7 +862,7 @@ Release 2 backlog items: RISK-82, RISK-83 (Section 10.11).
 | Server state | TanStack Query | Caching, loading/error states, invalidation after review |
 | API types | `openapi-typescript` + `openapi-fetch` generated from `contracts/openapi-risk-engine-v1.yaml` | Types always match the contract; a contract change = compile error |
 | Forms | React Hook Form + Zod | Client-side validation mirrors API rules |
-| Charts | Recharts | Simple bar/histogram charts |
+| Charts | Plain HTML/CSS chart components for simple bar charts and histograms (Proposed, RISK-36); Recharts (ADR-0010) for charts that need more, such as time series | Simple charts stay small, keyboard- and screen-reader-accessible, and add no dependency |
 | Mocks | MSW (Mock Service Worker) | Build the whole UI before the backend exists |
 | Tests | Vitest + React Testing Library | Fast, Vite-native |
 | End-to-end UI | Playwright (homepage, sample flow, login redirect, role-based dashboard) | Runs against the preview build in CI |
@@ -984,7 +984,7 @@ frontend/src/
 
 | Section 8.2 page | New route | Ticket | Status |
 |---|---|---|---|
-| Dashboard (KPIs) | `/dashboard` (analyst / admin) | RISK-36 | To do |
+| Dashboard (KPIs) | `/dashboard` (analyst / admin) | RISK-36 | Built (merchant variant and role switch follow in RISK-126) |
 | Assessments | `/product/assessments` | RISK-33 | Built (date-range filter follows) |
 | Assessment detail | `/product/assessments/:id` | RISK-34 | Built (AI summary panel follows with llm-insights) |
 | Review queue | `/product/review` | RISK-35 | Built (reviewer is `demo-analyst` until login, RISK-124) |
@@ -993,6 +993,8 @@ frontend/src/
 | Settings | avatar menu → `/settings` (reviewer identity comes from login, RISK-124) | RISK-35 | To do |
 
 Until login exists (RISK-124), these pages are reachable without signing in and run against the MSW mock risk engine in development (`VITE_USE_MOCKS=true`). They are not linked from the navigation yet. The list keeps its filters, sort and page in the URL query string (`?decision=REVIEW&sort=riskScore,desc&page=2`), so a view can be bookmarked, shared and restored with the Back button; the page number in the URL is 1-based while the API's is 0-based.
+
+The analytics dashboard (RISK-36) shows the last 24 hours or the last 7 days; the range is kept in the URL (`?range=7d`). It reads `GET /stats/summary` for that window and lists the five latest assessments scored 70 or more in the same window. Approve, review and decline counts are printed on the decision bars instead of repeating them as tiles. Each bar or column is one keyboard stop (arrow keys move between them) with its value in an accessible name and in a tooltip on hover and focus, each chart has a table view, and score bands are named with an icon and a text label as well as a colour. Decline rate by rule, fraud confirmed versus predicted, and review SLA (root `CLAUDE.md` §5.2) need new stats endpoints and follow with RISK-126.
 
 #### 8.8.3 Behaviour that crosses components
 

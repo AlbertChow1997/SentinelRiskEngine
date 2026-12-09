@@ -15,6 +15,7 @@ API layer (RISK-31):
 - `src/api/client.ts` holds one `openapi-fetch` client per service (same origin, `X-Request-Id` on every call); `src/api/types.ts` gives short names to the generated schemas.
 - `openapi-typescript` 7 declares a TypeScript 5 peer. `package.json` `overrides` lets it use our TypeScript 6; generation and the drift test prove it works. Remove the override once a release supports TypeScript 6.
 - `src/mocks/` is the MSW mock risk engine: about 50 seeded fixtures and handlers that page, filter, sort and answer 404/409 like the contract. Tests call `startMockServer()` from `src/test/mockServer.ts`.
+- The fixtures are spread over about 31 hours before an anchor time: tests use the fixed `FIXTURES_NOW`, the browser uses the current time so the dashboard's 24 h and 7 d windows always hold data.
 
 ## Stack
 
@@ -22,7 +23,8 @@ API layer (RISK-31):
 - API types generated from `contracts/` with `openapi-typescript`; calls through `openapi-fetch`.
 - UI kit (ADR-0010): Tailwind CSS v4 with our own design tokens (CSS variables), shadcn/ui components on Radix primitives in `src/components/ui/`, Motion (formerly Framer Motion) for animation, TanStack Table (+ TanStack Virtual) for tables. No MUI.
 - Storybook is the component catalogue; axe checks accessibility on stories and in Playwright.
-- React Hook Form + Zod, MSW for mocks, Recharts for charts.
+- React Hook Form + Zod, MSW for mocks.
+- Charts: simple bar charts and histograms are plain HTML/CSS in `src/components/charts/` (Proposed in RISK-36); Recharts (ADR-0010) for charts that need more, such as time series.
 - Auth: `react-oidc-context` / `oidc-client-ts`, Authorization Code + PKCE against Cognito.
 - Vitest + React Testing Library; Playwright for end-to-end UI tests; ESLint + Prettier.
 - **Check React 19, Vite and router APIs against official docs or `package.json`.** AI tools often produce older React patterns.
@@ -56,6 +58,7 @@ npm run storybook            # component catalogue on :6006 (axe a11y panel)
 - Times: local time on screen, UTC in a tooltip.
 - List pages page, filter and sort on the server. Their state lives in the URL query string (one parse/serialise module per page, like `assessmentSearch.ts`), and every input is part of the TanStack Query key. Tables use TanStack Table v9 (`useTable` + `tableFeatures`, `manualSorting`); sortable headers are buttons inside `<th aria-sort>`.
 - Score bands match the backend: 0–39 Low (green), 40–69 Medium (amber), 70–100 High (red). Always show the text label as well as the colour.
+- Charts: every bar or column is one keyboard stop (`useRovingFocus`, arrow keys, Home/End) with an accessible name; `ChartTooltip` shows the value first on hover and focus; every chart has a "Show as table" view. Red and amber are hard to tell apart with colour-vision deficiency, so risk colours always come with an icon and a text label.
 - Accessibility target is WCAG 2.1 AA: keyboard navigation, contrast, alt text, `prefers-reduced-motion`.
 - Colours, spacing, radius and motion come from the design tokens; never hard-code a hex value or a one-off size in a component.
 - The visual style is *inspired by* modern fintech marketing sites. **Do not copy any third party's logo, wordmark, illustrations, copy, exact gradients or code.** Brand: "Sentinel Pay".

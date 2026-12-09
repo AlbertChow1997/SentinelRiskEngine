@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { riskEngineApi } from '@/api/client'
 import { startMockServer } from '@/test/mockServer'
-import { createAssessmentFixtures, FIXTURE_COUNT } from './fixtures/assessments'
+import { createAssessmentFixtures, FIXTURE_COUNT, FIXTURES_NOW } from './fixtures/assessments'
 
 startMockServer()
 
@@ -122,5 +122,36 @@ describe('mock risk engine', () => {
     const { APPROVE = 0, REVIEW = 0, DECLINE = 0 } = data?.decisions ?? {}
     expect(APPROVE + REVIEW + DECLINE).toBe(FIXTURE_COUNT)
     expect(data?.scoreHistogram.reduce((sum, bucket) => sum + bucket.count, 0)).toBe(FIXTURE_COUNT)
+  })
+
+  it('limits the summary to the requested window like the API', async () => {
+    const to = new Date(Date.parse(FIXTURES_NOW) + 60_000).toISOString()
+    const from = new Date(Date.parse(to) - 24 * 3_600_000).toISOString()
+    const inWindow = createAssessmentFixtures().filter(
+      (a) =>
+        Date.parse(a.assessedAt) >= Date.parse(from) && Date.parse(a.assessedAt) < Date.parse(to),
+    )
+
+    const { data } = await riskEngineApi.GET('/api/v1/stats/summary', {
+      params: { query: { from, to } },
+    })
+
+    expect(inWindow.length).toBeGreaterThan(0)
+    expect(inWindow.length).toBeLessThan(FIXTURE_COUNT)
+    expect(data).toMatchObject({ from, to, totalAssessments: inWindow.length })
+  })
+
+  it('anchors the fixtures at any time, keeping the same cases', () => {
+    const anchored = createAssessmentFixtures('2027-01-01T00:00:00Z')
+    expect(anchored[0]?.assessedAt).toBe('2027-01-01T00:00:00.000Z')
+    expect(anchored.map((a) => a.transactionId)).toEqual(
+      createAssessmentFixtures().map((a) => a.transactionId),
+    )
+    for (const a of anchored) {
+      if (a.review)
+        expect(Date.parse(a.review.reviewedAt)).toBeLessThanOrEqual(
+          Date.parse('2027-01-01T00:00:00Z'),
+        )
+    }
   })
 })

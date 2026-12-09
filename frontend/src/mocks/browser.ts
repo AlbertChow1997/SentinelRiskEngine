@@ -1,4 +1,9 @@
 import { setupWorker } from 'msw/browser'
-import { handlers } from './handlers'
+import { createAssessmentFixtures } from './fixtures/assessments'
+import { createRiskEngineHandlers } from './handlers'
 
-export const worker = setupWorker(...handlers)
+// Anchor the fixtures at page load, so time windows such as the dashboard's "last 24 hours"
+// contain data in mock mode. Tests use the fixed anchor instead (see startMockServer).
+export const worker = setupWorker(
+  ...createRiskEngineHandlers(createAssessmentFixtures(new Date().toISOString())),
+)
