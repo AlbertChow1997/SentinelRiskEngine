@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { SiteLayout } from '@/layout/SiteLayout'
 import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 
@@ -16,6 +17,8 @@ export const routes: RouteObject[] = [
       { path: 'about', element: <PlaceholderPage title="About us" ticket="RISK-123" /> },
       { path: 'pricing', element: <PlaceholderPage title="Pricing" ticket="RISK-123" /> },
       { path: 'product', element: <PlaceholderPage title="Product" ticket="RISK-125" /> },
+      // Open with mock data until login (RISK-124) puts /product behind authentication.
+      { path: 'product/assessments', element: <AssessmentsPage /> },
       { path: 'login', element: <PlaceholderPage title="Log in" ticket="RISK-124" /> },
       { path: 'signup', element: <PlaceholderPage title="Sign up" ticket="RISK-124" /> },
       { path: '*', element: <NotFoundPage /> },

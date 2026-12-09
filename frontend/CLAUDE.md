@@ -52,8 +52,9 @@ npm run storybook            # component catalogue on :6006 (axe a11y panel)
 - `/sample` runs fully client-side on a bundled mock dataset. It must never call the backend.
 - AI summaries are always labelled *"AI-generated, advisory"*. A missing summary is a normal state, not an error.
 - When `/api/health` does not answer within a short timeout, show the "Demo environment is sleeping" banner instead of error screens.
-- Money: format with `Intl.NumberFormat` in the transaction currency; never do arithmetic on amounts in the UI.
+- Money: format with `Intl.NumberFormat` in the transaction currency; never do arithmetic on amounts in the UI. Use `formatMoney` / `formatDateTime` from `src/lib/format.ts`.
 - Times: local time on screen, UTC in a tooltip.
+- List pages page, filter and sort on the server. Their state lives in the URL query string (one parse/serialise module per page, like `assessmentSearch.ts`), and every input is part of the TanStack Query key. Tables use TanStack Table v9 (`useTable` + `tableFeatures`, `manualSorting`); sortable headers are buttons inside `<th aria-sort>`.
 - Score bands match the backend: 0–39 Low (green), 40–69 Medium (amber), 70–100 High (red). Always show the text label as well as the colour.
 - Accessibility target is WCAG 2.1 AA: keyboard navigation, contrast, alt text, `prefers-reduced-motion`.
 - Colours, spacing, radius and motion come from the design tokens; never hard-code a hex value or a one-off size in a component.
