@@ -51,6 +51,7 @@ npm run storybook            # component catalogue on :6006 (axe a11y panel)
 - Colours, spacing, radius and motion come from the design tokens; never hard-code a hex value or a one-off size in a component.
 - The visual style is *inspired by* modern fintech marketing sites. **Do not copy any third party's logo, wordmark, illustrations, copy, exact gradients or code.** Brand: "Sentinel Pay".
 - Footer on every page: *"Portfolio project — not a real payment service."* Pricing is labelled as demo pricing.
+- The sleeping banner names the demo hours from `src/lib/demoSchedule.ts`. Change them in the same PR as the EventBridge schedule (RISK-117).
 - Never commit a real key. `.env.example` holds placeholders.
 
 ## Tests

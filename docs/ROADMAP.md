@@ -120,7 +120,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-124 | Login and sign-up with PKCE, protected routes, `returnTo`, avatar menu | M3 | To do |
 | RISK-125 | `/product`: merchant area (payments, API keys) and analyst area (review queue) | M3 | To do |
 | RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | To do |
-| RISK-127 | Sleeping-environment banner; Playwright smoke suite | M3 | To do |
+| RISK-127 | Sleeping-environment banner; Playwright smoke suite | M3 | In review (banner and its smoke tests); login and dashboard smoke tests follow RISK-124 and RISK-126 |
 | RISK-128 | AI summary panel with feedback in the review flow | M4 | To do |
 | RISK-129 | LLM Console: overview, invocations table, invocation detail | M4 | To do |
 | RISK-162 | Accessibility (WCAG 2.1 AA) and cross-browser pass | M5 | To do |
