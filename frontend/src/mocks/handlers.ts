@@ -1,0 +1,161 @@
+import { http, HttpResponse } from 'msw'
+import type {
+  AssessmentPage,
+  ProblemDetail,
+  ReviewRequest,
+  RiskAssessment,
+  StatsSummary,
+} from '@/api/types'
+import { auditEventsFor, createAssessmentFixtures } from './fixtures/assessments'
+
+// Mock risk engine (contracts/openapi-risk-engine-v1.yaml) for `VITE_USE_MOCKS=true` and tests.
+// Handlers follow the contract's behaviour: paging, filters, sort, 404 and 409 Problem Details.
+// Gateway and LLM insights handlers are added with their pages (RISK-90, RISK-128).
+
+const SORT_FIELDS = ['assessedAt', 'riskScore', 'amount'] as const
+type SortField = (typeof SORT_FIELDS)[number]
+
+function problem(status: number, title: string, detail: string, code?: string) {
+  const body: ProblemDetail = { type: 'about:blank', title, status, detail, code }
+  return HttpResponse.json(body, {
+    status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+}
+
+function parseSort(value: string | null): { field: SortField; descending: boolean } | null {
+  const [field = 'assessedAt', direction = 'desc'] = (value ?? 'assessedAt,desc').split(',')
+  if (!(SORT_FIELDS as readonly string[]).includes(field)) return null
+  if (direction !== 'asc' && direction !== 'desc') return null
+  return { field: field as SortField, descending: direction === 'desc' }
+}
+
+function compare(a: RiskAssessment, b: RiskAssessment, field: SortField): number {
+  if (field === 'assessedAt') return Date.parse(a.assessedAt) - Date.parse(b.assessedAt)
+  return a[field] - b[field]
+}
+
+/** Builds handlers over one in-memory store; each call starts from the original fixtures. */
+export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessmentFixtures()) {
+  const find = (id: string | readonly string[] | undefined) =>
+    store.find((assessment) => assessment.assessmentId === id)
+
+  return [
+    http.get('*/api/health', () => HttpResponse.json({ status: 'UP' })),
+
+    http.get('*/api/v1/risk-assessments', ({ request }) => {
+      const query = new URL(request.url).searchParams
+      const sort = parseSort(query.get('sort'))
+      const page = Number(query.get('page') ?? 0)
+      const size = Number(query.get('size') ?? 20)
+      if (!sort || !Number.isInteger(page) || page < 0 || !(size >= 1 && size <= 100)) {
+        return problem(400, 'Bad request', 'Invalid paging or sort parameter.')
+      }
+
+      const decision = query.get('decision')
+      const status = query.get('status')
+      const customerId = query.get('customerId')
+      const minScore = query.get('minScore')
+      const from = query.get('from')
+      const to = query.get('to')
+
+      const matching = store
+        .filter((a) => !decision || a.decision === decision)
+        .filter((a) => !status || a.status === status)
+        .filter((a) => !customerId || a.customerId === customerId)
+        .filter((a) => !minScore || a.riskScore >= Number(minScore))
+        .filter((a) => !from || Date.parse(a.assessedAt) >= Date.parse(from))
+        .filter((a) => !to || Date.parse(a.assessedAt) < Date.parse(to))
+        .sort((a, b) => compare(a, b, sort.field) * (sort.descending ? -1 : 1))
+
+      const body: AssessmentPage = {
+        content: matching.slice(page * size, page * size + size),
+        page: {
+          number: page,
+          size,
+          totalElements: matching.length,
+          totalPages: Math.ceil(matching.length / size),
+        },
+      }
+      return HttpResponse.json(body)
+    }),
+
+    http.get('*/api/v1/risk-assessments/:assessmentId', ({ params }) => {
+      const assessment = find(params.assessmentId)
+      return assessment
+        ? HttpResponse.json(assessment)
+        : problem(404, 'Not found', 'Assessment not found.')
+    }),
+
+    http.get('*/api/v1/risk-assessments/:assessmentId/audit-events', ({ params }) => {
+      const assessment = find(params.assessmentId)
+      return assessment
+        ? HttpResponse.json(auditEventsFor(assessment))
+        : problem(404, 'Not found', 'Assessment not found.')
+    }),
+
+    http.post('*/api/v1/risk-assessments/:assessmentId/review', async ({ params, request }) => {
+      const assessment = find(params.assessmentId)
+      if (!assessment) return problem(404, 'Not found', 'Assessment not found.')
+      const body = (await request.json()) as Partial<ReviewRequest>
+      if ((body.decision !== 'APPROVE' && body.decision !== 'DECLINE') || !body.reviewer?.trim()) {
+        return HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Validation failed',
+            status: 400,
+            detail: 'One or more fields are invalid.',
+            errors: {
+              ...(body.decision ? {} : { decision: 'must be APPROVE or DECLINE' }),
+              ...(body.reviewer?.trim() ? {} : { reviewer: 'must not be blank' }),
+            },
+          },
+          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
+        )
+      }
+      if (assessment.status !== 'PENDING_REVIEW') {
+        return problem(
+          409,
+          'Conflict',
+          'Assessment is not pending review.',
+          'INVALID_STATUS_TRANSITION',
+        )
+      }
+      assessment.status = 'REVIEWED'
+      assessment.finalDecision = body.decision
+      assessment.review = {
+        decision: body.decision,
+        reviewer: body.reviewer,
+        note: body.note ?? null,
+        reviewedAt: new Date().toISOString(),
+      }
+      return HttpResponse.json(assessment)
+    }),
+
+    http.get('*/api/v1/stats/summary', () => {
+      const count = (decision: RiskAssessment['decision']) =>
+        store.filter((a) => a.decision === decision).length
+      const body: StatsSummary = {
+        from: store.at(-1)?.assessedAt ?? new Date().toISOString(),
+        to: store[0]?.assessedAt ?? new Date().toISOString(),
+        totalAssessments: store.length,
+        decisions: {
+          APPROVE: count('APPROVE'),
+          REVIEW: count('REVIEW'),
+          DECLINE: count('DECLINE'),
+        },
+        pendingReview: store.filter((a) => a.status === 'PENDING_REVIEW').length,
+        averageRiskScore:
+          Math.round((store.reduce((sum, a) => sum + a.riskScore, 0) / store.length) * 10) / 10,
+        degradedCount: store.filter((a) => a.degraded).length,
+        scoreHistogram: Array.from({ length: 10 }, (_, bucket) => ({
+          bucketStart: bucket * 10,
+          count: store.filter((a) => Math.min(9, Math.floor(a.riskScore / 10)) === bucket).length,
+        })),
+      }
+      return HttpResponse.json(body)
+    }),
+  ]
+}
+
+export const handlers = createRiskEngineHandlers()

@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest'
+import { riskEngineApi } from '@/api/client'
+import { startMockServer } from '@/test/mockServer'
+import { createAssessmentFixtures, FIXTURE_COUNT } from './fixtures/assessments'
+
+startMockServer()
+
+const CARD_NUMBER = /\b\d{12,19}\b/
+
+describe('assessment fixtures', () => {
+  const fixtures = createAssessmentFixtures()
+
+  it('are deterministic', () => {
+    expect(createAssessmentFixtures()).toEqual(fixtures)
+  })
+
+  it('cover every state the analyst pages must handle', () => {
+    const statuses = new Set(fixtures.map((a) => a.status))
+    expect(statuses).toEqual(new Set(['AUTO_DECIDED', 'PENDING_REVIEW', 'REVIEWED']))
+    expect(new Set(fixtures.map((a) => a.decision))).toEqual(
+      new Set(['APPROVE', 'REVIEW', 'DECLINE']),
+    )
+    expect(fixtures.some((a) => a.degraded && a.mlScore === null)).toBe(true)
+    expect(fixtures.some((a) => a.ruleHits.some((hit) => hit.hardDecline))).toBe(true)
+  })
+
+  it('follow the score model and status rules', () => {
+    for (const a of fixtures) {
+      const band = a.riskScore >= 70 ? 'DECLINE' : a.riskScore >= 40 ? 'REVIEW' : 'APPROVE'
+      expect(a.decision).toBe(a.ruleHits.some((hit) => hit.hardDecline) ? 'DECLINE' : band)
+      expect(a.status === 'PENDING_REVIEW').toBe(a.decision === 'REVIEW' && a.review === null)
+      expect(a.finalDecision === null).toBe(a.status === 'PENDING_REVIEW')
+    }
+  })
+
+  it('contain no card numbers', () => {
+    expect(JSON.stringify(fixtures)).not.toMatch(CARD_NUMBER)
+  })
+})
+
+describe('mock risk engine', () => {
+  it('pages through all assessments, newest first by default', async () => {
+    const first = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { size: 20 } },
+    })
+    const last = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { size: 20, page: 2 } },
+    })
+
+    expect(first.data?.page).toEqual({
+      number: 0,
+      size: 20,
+      totalElements: FIXTURE_COUNT,
+      totalPages: 3,
+    })
+    expect(last.data?.content).toHaveLength(FIXTURE_COUNT - 40)
+    const times = first.data?.content.map((a) => Date.parse(a.assessedAt)) ?? []
+    expect(times).toEqual([...times].sort((a, b) => b - a))
+  })
+
+  it('filters by decision and minimum score, and sorts by score', async () => {
+    const { data } = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { minScore: 40, sort: 'riskScore,asc', size: 100 } },
+    })
+
+    const scores = data?.content.map((a) => a.riskScore) ?? []
+    expect(scores.length).toBeGreaterThan(0)
+    expect(scores.every((score) => score >= 40)).toBe(true)
+    expect(scores).toEqual([...scores].sort((a, b) => a - b))
+  })
+
+  it('rejects an unknown sort field with 400', async () => {
+    const { response } = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { sort: 'customerId,asc' } },
+    })
+    expect(response.status).toBe(400)
+  })
+
+  it('records a review once, then answers 409', async () => {
+    const queue = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { status: 'PENDING_REVIEW', size: 1 } },
+    })
+    const assessmentId = queue.data?.content[0]?.assessmentId ?? ''
+    const review = () =>
+      riskEngineApi.POST('/api/v1/risk-assessments/{assessmentId}/review', {
+        params: { path: { assessmentId } },
+        body: { decision: 'APPROVE', reviewer: 'analyst-01', note: 'Known customer.' },
+      })
+
+    const first = await review()
+    expect(first.data?.status).toBe('REVIEWED')
+    expect(first.data?.finalDecision).toBe('APPROVE')
+
+    const audit = await riskEngineApi.GET('/api/v1/risk-assessments/{assessmentId}/audit-events', {
+      params: { path: { assessmentId } },
+    })
+    expect(audit.data?.map((event) => event.eventType)).toEqual(['ASSESSED', 'REVIEWED'])
+
+    const second = await review()
+    expect(second.response.status).toBe(409)
+    expect(second.error?.code).toBe('INVALID_STATUS_TRANSITION')
+  })
+
+  it('validates the review body like the contract', async () => {
+    const queue = await riskEngineApi.GET('/api/v1/risk-assessments', {
+      params: { query: { status: 'PENDING_REVIEW', size: 1 } },
+    })
+    const { response } = await riskEngineApi.POST(
+      '/api/v1/risk-assessments/{assessmentId}/review',
+      {
+        params: { path: { assessmentId: queue.data?.content[0]?.assessmentId ?? '' } },
+        body: { decision: 'APPROVE', reviewer: ' ' },
+      },
+    )
+    expect(response.status).toBe(400)
+  })
+
+  it('summarises the dashboard KPIs from the same data', async () => {
+    const { data } = await riskEngineApi.GET('/api/v1/stats/summary')
+
+    expect(data?.totalAssessments).toBe(FIXTURE_COUNT)
+    const { APPROVE = 0, REVIEW = 0, DECLINE = 0 } = data?.decisions ?? {}
+    expect(APPROVE + REVIEW + DECLINE).toBe(FIXTURE_COUNT)
+    expect(data?.scoreHistogram.reduce((sum, bucket) => sum + bucket.count, 0)).toBe(FIXTURE_COUNT)
+  })
+})
