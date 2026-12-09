@@ -1,4 +1,5 @@
 import { Moon } from 'lucide-react'
+import { useMatch } from 'react-router'
 import { useBackendStatus } from '@/api/hooks/useBackendStatus'
 import { DEMO_HOURS } from '@/lib/demoSchedule'
 
@@ -34,7 +35,11 @@ export function SleepingNotice({ local }: SleepingNoticeProps) {
  * while the first check runs, so a working backend never flashes the notice.
  */
 export function SleepingBanner({ local = import.meta.env.DEV }: Partial<SleepingNoticeProps>) {
-  const status = useBackendStatus()
+  // /sample never calls the backend (frontend/CLAUDE.md) and works at any time, so it neither
+  // probes nor shows the notice.
+  const onSample = useMatch('/sample') !== null
+  const status = useBackendStatus(!onSample)
+  if (onSample) return null
   // The status region is always in the page and empty until needed: screen readers announce
   // text added to a live region that already exists, not one that appears with its text.
   return <div role="status">{status === 'sleeping' && <SleepingNotice local={local} />}</div>

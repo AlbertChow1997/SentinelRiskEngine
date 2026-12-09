@@ -2,7 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './a11y.ts'
 
 const BASE = 'http://localhost:4173'
-const routes = ['/', '/sample', '/about', '/pricing', '/does-not-exist']
+// Every page shows the sleeping banner except /sample, which never calls the backend.
+const routes = ['/', '/about', '/pricing', '/does-not-exist']
 
 // The preview build has no backend behind /api, so whether the "Demo environment is sleeping"
 // banner shows depends on what happens to run locally. Each test answers the health probe itself.
@@ -39,10 +40,27 @@ for (const route of routes) {
   })
 }
 
+test('/sample has no WCAG A/AA violations and never calls the backend', async ({ page }) => {
+  const apiCalls: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/api')) apiCalls.push(request.url())
+  })
+  await answerHealth(page, 'sleeping')
+  await page.goto(BASE + '/sample')
+  await expect(page.getByRole('contentinfo')).toContainText(
+    'Portfolio project — not a real payment service.',
+  )
+  await expectNoAxeViolations(page)
+  expect(apiCalls).toEqual([])
+  await expect(sleepingBanner(page)).toHaveCount(0)
+})
+
 test('homepage calls to action lead to sign-up and the sample', async ({ page }) => {
   await openWhileSleeping(page, '/')
   await page.getByRole('link', { name: 'See a sample' }).click()
   await expect(page).toHaveURL(/\/sample$/)
+  // The sample works while the backend sleeps, so the banner steps aside there.
+  await expect(sleepingBanner(page)).toHaveCount(0)
 })
 
 test('mobile menu is keyboard operable and has no violations when open', async ({ page }) => {

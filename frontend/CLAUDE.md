@@ -59,3 +59,4 @@ npm run storybook            # component catalogue on :6006 (axe a11y panel)
 - Component tests for score bands, breakdowns with a null ML score, and form validation.
 - Page tests with MSW: filters build the right query string; review refreshes the queue; API validation errors appear next to fields.
 - Playwright: homepage, sample flow, login redirect, role-based dashboard.
+- `renderRoute` seeds the health check as up, so route tests never call `/api/health`; pass `{ backend: 'sleeping' }` to render the sleeping banner. Playwright site tests answer `/api/health` themselves (`answerHealth`).
