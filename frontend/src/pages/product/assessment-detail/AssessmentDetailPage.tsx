@@ -5,6 +5,7 @@ import { isNotFound } from '@/api/errors'
 import { useAssessment, useAuditEvents } from '@/api/hooks/useAssessment'
 import type { AuditEvent, MlFactor, RiskAssessment, RuleHit } from '@/api/types'
 import { DecisionChip } from '@/components/risk/DecisionChip'
+import { ReviewActions } from '@/components/risk/ReviewActions'
 import { ScoreBadge } from '@/components/risk/ScoreBadge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -267,7 +268,18 @@ function ReviewSummary({ assessment: a }: { assessment: RiskAssessment }) {
     )
   }
   if (a.status === 'PENDING_REVIEW') {
-    return <p className="text-sm">Waiting for an analyst. It is in the review queue.</p>
+    return (
+      <div className="grid gap-4 text-sm">
+        <p>
+          Waiting for an analyst. It is also in the{' '}
+          <Link to="/product/review" className="text-brand underline-offset-4 hover:underline">
+            review queue
+          </Link>
+          .
+        </p>
+        <ReviewActions assessment={a} />
+      </div>
+    )
   }
   return (
     <p className="text-sm text-muted-foreground">

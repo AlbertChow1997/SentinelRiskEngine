@@ -4,6 +4,7 @@ import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AssessmentDetailPage } from '@/pages/product/assessment-detail/AssessmentDetailPage'
 import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
+import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 
@@ -21,6 +22,7 @@ export const routes: RouteObject[] = [
       // Open with mock data until login (RISK-124) puts /product behind authentication.
       { path: 'product/assessments', element: <AssessmentsPage /> },
       { path: 'product/assessments/:assessmentId', element: <AssessmentDetailPage /> },
+      { path: 'product/review', element: <ReviewQueuePage /> },
       { path: 'login', element: <PlaceholderPage title="Log in" ticket="RISK-124" /> },
       { path: 'signup', element: <PlaceholderPage title="Sign up" ticket="RISK-124" /> },
       { path: '*', element: <NotFoundPage /> },

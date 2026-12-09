@@ -987,7 +987,7 @@ frontend/src/
 | Dashboard (KPIs) | `/dashboard` (analyst / admin) | RISK-36 | To do |
 | Assessments | `/product/assessments` | RISK-33 | Built (date-range filter follows) |
 | Assessment detail | `/product/assessments/:id` | RISK-34 | Built (AI summary panel follows with llm-insights) |
-| Review queue | `/product/review` | RISK-35 | To do |
+| Review queue | `/product/review` | RISK-35 | Built (reviewer is `demo-analyst` until login, RISK-124) |
 | Transaction simulator | `/product/simulate` | RISK-32 | To do |
 | Blocklist | `/product/blocklist` | RISK-38 (Should) | To do |
 | Settings | avatar menu → `/settings` (reviewer identity comes from login, RISK-124) | RISK-35 | To do |
