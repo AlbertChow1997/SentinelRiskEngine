@@ -8,8 +8,8 @@ export const FIXTURE_COUNT = 50
 export const FIXTURES_NOW = '2026-11-27T12:00:00Z'
 
 // Score model from DESIGN.md §4.4, as the risk engine applies it.
-const REVIEW_AT = 40
-const DECLINE_AT = 70
+export const REVIEW_AT = 40
+export const DECLINE_AT = 70
 
 function seededRandom(seed: number): () => number {
   // mulberry32: tiny, fast and good enough for fixture data.
@@ -38,8 +38,8 @@ const ruleCatalogue: RuleHit[] = [
     hardDecline: false,
   },
   {
-    code: 'VELOCITY_BURST',
-    description: 'More than 5 payments from this customer in 10 minutes',
+    code: 'VELOCITY_1H',
+    description: '5 or more earlier payments from this customer in the last hour',
     scoreImpact: 35,
     hardDecline: false,
   },
@@ -74,7 +74,7 @@ function uuid(random: () => number): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`
 }
 
-function decide(riskScore: number): RiskDecision {
+export function decide(riskScore: number): RiskDecision {
   if (riskScore >= DECLINE_AT) return 'DECLINE'
   if (riskScore >= REVIEW_AT) return 'REVIEW'
   return 'APPROVE'

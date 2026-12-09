@@ -4,6 +4,7 @@ import type { components as RiskEngine } from './generated/risk-engine'
 type RiskSchemas = RiskEngine['schemas']
 
 export type RiskAssessment = RiskSchemas['RiskAssessment']
+export type RiskAssessmentRequest = RiskSchemas['RiskAssessmentRequest']
 export type AssessmentPage = RiskSchemas['AssessmentPage']
 export type AssessmentStatus = RiskSchemas['AssessmentStatus']
 export type RiskDecision = RiskSchemas['RiskDecision']

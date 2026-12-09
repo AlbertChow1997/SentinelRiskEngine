@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { riskEngineApi } from '@/api/client'
+import type { RiskAssessmentRequest } from '@/api/types'
 import { startMockServer } from '@/test/mockServer'
 import { createAssessmentFixtures, FIXTURE_COUNT, FIXTURES_NOW } from './fixtures/assessments'
 
@@ -153,5 +154,89 @@ describe('mock risk engine', () => {
           Date.parse('2027-01-01T00:00:00Z'),
         )
     }
+  })
+})
+
+describe('mock risk engine: new assessments', () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const request = (overrides: Partial<RiskAssessmentRequest> = {}): RiskAssessmentRequest => ({
+    transactionId: `tx-test-${crypto.randomUUID().slice(0, 8)}`,
+    customerId: 'cust-901',
+    merchantId: 'merch-001',
+    amount: 49.99,
+    currency: 'EUR',
+    countryCode: 'IE',
+    transactionTime: minutesAgo(1),
+    ...overrides,
+  })
+  const assess = (body: RiskAssessmentRequest) =>
+    riskEngineApi.POST('/api/v1/risk-assessments', { body })
+
+  it('scores and stores a new transaction, replays the same one and refuses a changed one', async () => {
+    const body = request()
+    const created = await assess(body)
+    expect(created.response.status).toBe(200)
+    expect(created.data).toMatchObject({
+      decision: 'APPROVE',
+      status: 'AUTO_DECIDED',
+      review: null,
+    })
+    expect(created.data?.riskScore).toBeLessThan(40)
+
+    const id = created.data?.assessmentId ?? ''
+    const stored = await riskEngineApi.GET('/api/v1/risk-assessments/{assessmentId}', {
+      params: { path: { assessmentId: id } },
+    })
+    expect(stored.data?.transactionId).toBe(body.transactionId)
+
+    const replay = await assess(body)
+    expect(replay.data?.assessmentId).toBe(id)
+
+    const changed = await assess({ ...body, amount: 50 })
+    expect(changed.response.status).toBe(409)
+    expect(changed.error?.code).toBe('IDEMPOTENCY_CONFLICT')
+  })
+
+  it('validates the body like the contract', async () => {
+    const invalid = {
+      ...request({ amount: 0, currency: 'eu', transactionTime: minutesAgo(-10) }),
+      customerId: ' ',
+    }
+    const { response, error } = await assess(invalid)
+
+    expect(response.status).toBe(400)
+    expect(error).toMatchObject({
+      errors: {
+        customerId: 'must not be blank',
+        amount: 'must be greater than 0',
+        currency: 'must match "^[A-Z]{3}$"',
+        transactionTime: 'must be a date in the past or in the present',
+      },
+    })
+  })
+
+  it('applies the designed rules', async () => {
+    const high = await assess(request({ customerId: 'cust-902', amount: 7500 }))
+    expect(high.data?.ruleHits.map((hit) => hit.code)).toEqual(['AMOUNT_ABOVE_THRESHOLD'])
+    expect(high.data?.decision).toBe('REVIEW')
+
+    const country = await assess(request({ customerId: 'cust-903', countryCode: 'KP' }))
+    expect(country.data?.ruleHits.map((hit) => hit.code)).toEqual(['HIGH_RISK_COUNTRY'])
+
+    const blocked = await assess(request({ customerId: 'cust-blocked-001' }))
+    expect(blocked.data).toMatchObject({ decision: 'DECLINE', riskScore: 100 })
+    expect(blocked.data?.ruleHits[0]?.hardDecline).toBe(true)
+  })
+
+  it('flags the sixth payment in an hour with VELOCITY_1H', async () => {
+    const codes: string[][] = []
+    for (let index = 0; index < 6; index += 1) {
+      const { data } = await assess(
+        request({ customerId: 'cust-904', transactionTime: minutesAgo(6 - index) }),
+      )
+      codes.push(data?.ruleHits.map((hit) => hit.code) ?? [])
+    }
+    expect(codes.slice(0, 5).flat()).toEqual([])
+    expect(codes[5]).toEqual(['VELOCITY_1H'])
   })
 })
