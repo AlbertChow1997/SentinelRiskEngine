@@ -33,7 +33,7 @@ jobs:
 
       # setup-uv publishes no floating major tag, so the exact version is pinned.
       # uv itself is pinned too: pyproject.toml declares no required uv version for version-file to read.
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.9"
           working-directory: ml-scorer
