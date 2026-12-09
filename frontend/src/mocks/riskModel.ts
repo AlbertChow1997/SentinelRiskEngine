@@ -1,16 +1,17 @@
 import type { MlFactor, RiskAssessment, RiskAssessmentRequest, RuleHit } from '@/api/types'
 import { DECLINE_AT, decide } from './fixtures/assessments'
 
-// How the mock risk engine scores a new transaction (POST /risk-assessments). The rules and
-// thresholds follow DESIGN.md §4.3–§4.4; the ML score is a simple stand-in, tuned so the
-// simulator presets land where the end-to-end scenarios E1–E4 expect. It is not a fraud model.
+// How the mock risk engine scores a new transaction (POST /risk-assessments). The rule table
+// follows DESIGN.md §7.3 and the score model §4.4; the ML score is a simple stand-in, tuned so
+// the simulator presets land where the end-to-end scenarios E1–E4 (§12.3) expect. It is not a
+// fraud model.
 
 /** Pseudonymous IDs the mock treats as blocklisted. The simulator's preset uses the customer. */
 export const MOCK_BLOCKLIST = { customers: ['cust-blocked-001'], merchants: ['merch-blocked-001'] }
 
 const AMOUNT_THRESHOLDS: Record<string, number> = { EUR: 5000, GBP: 4300, USD: 5500 }
 const DEFAULT_AMOUNT_THRESHOLD = 5000
-// The illustrative list from DESIGN.md §4.3.
+// The illustrative list from DESIGN.md §7.3.
 const HIGH_RISK_COUNTRIES = ['KP', 'IR', 'SY', 'RU']
 const VELOCITY_MAX_PER_HOUR = 5
 // A customer with no history is compared with a typical small payment.
