@@ -884,7 +884,7 @@ Release 2 backlog items: RISK-82, RISK-83 (Section 10.11).
 
 ### 8.3 UX rules
 
-- Score colour bands match backend thresholds: **0–39 green "Low"**, **40–69 amber "Medium"**, **70–100 red "High"**. Always show the text label as well as colour (accessibility).
+- Score colour bands match backend thresholds: **0–39 green "Low"**, **40–69 amber "Medium"**, **70–100 red "High"**. Always show the text label as well as colour (accessibility). Chart bars and meters fill with lighter emerald, amber and rose steps of these bands, which stay apart under red-green colour blindness; text and icons use darker steps for contrast.
 - Decision chips: APPROVE (success), REVIEW (warning), DECLINE (error).
 - Money: format with `Intl.NumberFormat` using the transaction currency; never do arithmetic on amounts in the UI.
 - Times: display in the browser's local time with the UTC value in a tooltip.

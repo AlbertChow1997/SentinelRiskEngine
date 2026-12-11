@@ -66,7 +66,7 @@ export function ScoreHistogram({ buckets }: ScoreHistogramProps) {
             <span
               key={tick}
               aria-hidden="true"
-              className="absolute inset-x-0 border-t border-border"
+              className="absolute inset-x-0 border-t border-border/60"
               style={{ bottom: `${(tick / top) * 100}%` }}
             />
           ))}

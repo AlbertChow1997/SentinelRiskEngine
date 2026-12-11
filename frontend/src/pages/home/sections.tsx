@@ -42,9 +42,9 @@ const products: Product[] = [
 
 // Illustrative decision mix for the sample data, not live measurements.
 const decisionMix = [
-  { label: 'Approved', value: 82, bar: 'bg-risk-low' },
-  { label: 'Held for review', value: 12, bar: 'bg-risk-medium' },
-  { label: 'Declined', value: 6, bar: 'bg-risk-high' },
+  { label: 'Approved', value: 82, bar: 'bg-risk-low-mark' },
+  { label: 'Held for review', value: 12, bar: 'bg-risk-medium-mark' },
+  { label: 'Declined', value: 6, bar: 'bg-risk-high-mark' },
 ]
 
 /** Platform panel: a decision mix over the live decision feed, both on sample data. */
