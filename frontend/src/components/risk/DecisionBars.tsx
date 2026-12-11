@@ -24,6 +24,19 @@ export function DecisionBars({ decisions }: DecisionBarsProps) {
 
   return (
     <figure data-chart aria-label="Assessments by decision" className="grid gap-4">
+      {total > 0 && (
+        // The whole at a glance: one thin bar split by decision, a surface gap between the
+        // parts. Decorative: the rows and the table give every value.
+        <div aria-hidden="true" data-mix className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+          {DECISION_ORDER.filter((decision) => decisions[decision] > 0).map((decision) => (
+            <span
+              key={decision}
+              className={cn('h-full basis-0', toneClass[decisionMeta[decision].tone].mark)}
+              style={{ flexGrow: decisions[decision] }}
+            />
+          ))}
+        </div>
+      )}
       <ul className="grid gap-3 text-sm">
         {DECISION_ORDER.map((decision, index) => {
           const { label, icon: Icon, tone } = decisionMeta[decision]
@@ -44,7 +57,7 @@ export function DecisionBars({ decisions }: DecisionBarsProps) {
                   {...focusProps(index)}
                   style={{ width: length }}
                   className={cn(
-                    'h-full shrink-0 rounded-r-[4px] outline-none hover:opacity-85 focus-visible:ring-3 focus-visible:ring-ring/40',
+                    'h-3 shrink-0 rounded-r-[4px] outline-none hover:opacity-85 focus-visible:ring-3 focus-visible:ring-ring/40',
                     toneClass[tone].mark,
                   )}
                 />

@@ -121,6 +121,17 @@ describe('DashboardPage', () => {
     expect(within(scores).getAllByRole('row')).toHaveLength(11)
   })
 
+  it('places the average score on a meter, hidden from assistive technology', async () => {
+    const { container } = await openDashboard()
+
+    const fill = container.querySelector<HTMLElement>('[data-meter] > div')
+    expect(Number.parseFloat(fill?.style.width ?? '')).toBeCloseTo(
+      Number(kpi('Average risk score')),
+      0,
+    )
+    expect(fill?.closest('dd')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('moves between bars with the arrow keys from a single Tab stop', async () => {
     const user = userEvent.setup()
     await openDashboard()

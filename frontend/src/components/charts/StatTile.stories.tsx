@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { Gauge } from 'lucide-react'
 import { StatTile } from './StatTile'
 
 const meta = {
@@ -26,4 +27,18 @@ export const ValueOnly: Story = {
 
 export const NoData: Story = {
   args: { label: 'Average risk score', value: '—', detail: 'No assessments in this period' },
+}
+
+export const WithIconAndMeter: Story = {
+  args: {
+    icon: Gauge,
+    label: 'Average risk score',
+    value: '33.9',
+    detail: 'Low band',
+    visual: (
+      <div className="h-1.5 overflow-hidden rounded-full bg-risk-low-surface">
+        <div className="h-full w-1/3 rounded-full bg-risk-low-mark" />
+      </div>
+    ),
+  },
 }
