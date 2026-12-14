@@ -1,17 +1,12 @@
 name: ci-ml
 
+# Runs on every PR so its required checks always report (the ci-backend.yml convention, RISK-12):
+# the `changes` job decides whether the ML inputs changed, and the other jobs skip their work if not.
 on:
   pull_request:
-    paths:
-      - "ml-scorer/**"
-      - "contracts/openapi-ml-scorer-v1.yaml"
-      - ".github/workflows/ci-ml.yml"
   push:
     branches: [main]
-    paths:
-      - "ml-scorer/**"
-      - "contracts/openapi-ml-scorer-v1.yaml"
-      - ".github/workflows/ci-ml.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,35 +15,86 @@ concurrency:
   group: ci-ml-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-defaults:
-  run:
-    working-directory: ml-scorer
-
 jobs:
-  checks:
-    name: Lint, type-check and test
+  changes:
+    name: Detect ML inputs
     runs-on: ubuntu-latest
+    outputs:
+      ml: ${{ steps.changes.outputs.ml }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect ML inputs (the required checks always report)
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'ml=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "ml=$(bash .github/scripts/ml-changes.sh "$BASE_SHA" HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  checks:
+    name: Lint, type-check and test
+    needs: changes
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-scorer
+    steps:
+      - name: No ML changes
+        if: needs.changes.outputs.ml != 'true'
+        working-directory: .
+        run: echo 'ML verification is not needed for these paths; the required check is successful.'
+
+      - uses: actions/checkout@v7
+        if: needs.changes.outputs.ml == 'true'
 
       # setup-uv publishes no floating major tag, so the exact version is pinned.
       # uv itself is pinned too: pyproject.toml declares no required uv version for version-file to read.
       - uses: astral-sh/setup-uv@v10.3.3
+        if: needs.changes.outputs.ml == 'true'
         with:
           version: "0.13.9"
           working-directory: ml-scorer
           enable-cache: true
 
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy .
+      - if: needs.changes.outputs.ml == 'true'
+        run: uv sync --locked
+      - if: needs.changes.outputs.ml == 'true'
+        run: uv run ruff check .
+      - if: needs.changes.outputs.ml == 'true'
+        run: uv run ruff format --check .
+      - if: needs.changes.outputs.ml == 'true'
+        run: uv run mypy .
       # Tests read ../contracts/openapi-ml-scorer-v1.yaml, so the contract is checked on every run.
-      - run: uv run pytest
+      - if: needs.changes.outputs.ml == 'true'
+        run: uv run pytest
 
   image:
     name: Build linux/arm64 image
+    needs: changes
     runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: ml-scorer
     steps:
+      - name: No ML changes
+        if: needs.changes.outputs.ml != 'true'
+        working-directory: .
+        run: echo 'The image build is not needed for these paths; the required check is successful.'
+
       - uses: actions/checkout@v7
-      - run: docker build --platform linux/arm64 -t ml-scorer:ci .
+        if: needs.changes.outputs.ml == 'true'
+
+      # The build trains the served model and fails if it misses the DESIGN.md 9.5 bar.
+      - if: needs.changes.outputs.ml == 'true'
+        run: docker build --platform linux/arm64 -t ml-scorer:ci .
+
+      - name: Smoke-test the image (model loaded, /v1/score with factors)
+        if: needs.changes.outputs.ml == 'true'
+        run: scripts/image-smoke.sh ml-scorer:ci

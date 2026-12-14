@@ -1104,6 +1104,7 @@ As built (RISK-55), training stores per feature, from the training rows only, th
 - `score = round(fraudProbability × 100)`.
 - Log `X-Request-Id`, `transactionId`, score and latency per request (JSON logs). Never log full payloads.
 - Latency target p95 < 50 ms — measure with a simple loop in a test and record it in the report.
+- **The image carries its model** (RISK-56). A `train` stage in the Dockerfile regenerates the seeded synthetic dataset and runs `train.py`; the runtime stage copies only `models/`. No model binary is stored in Git, scikit-learn at training and serving time is the same locked version, and a model that misses the §9.5 bar fails the build. CI smoke-tests the built image (`scripts/image-smoke.sh`: `modelLoaded: true`, `/v1/score` with three factors).
 
 ### 9.8 Testing
 
