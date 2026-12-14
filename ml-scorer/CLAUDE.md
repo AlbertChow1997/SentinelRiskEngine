@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; `factors` stays empty until RISK-55. Getting a trained model into the image is RISK-56.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; RISK-55 adds `explain.py` (heuristic top-3 factors from training percentiles, `DESIGN.md` §9.6). Getting a trained model into the image is RISK-56.
 
 ## Staging
 
@@ -59,6 +59,7 @@ uv run python training/train.py                            # train, evaluate and
 - `test_api.py`: valid request → 200 and schema-valid; invalid currency → 422; model missing → 503.
 - `test_training.py`: score rounding, time split, metrics on known values, guard errors.
 - `test_model_smoke.py`: train on 2,000 generated rows and check the pipeline runs end to end. The trained model is a session fixture in `conftest.py` (`trained_store`), shared with the API tests.
+- `test_explain.py`: mid-rank position, strength direction, ranking, ties, every description, `hourOfDay` never shown.
 - `test_model_store.py`: loading saved artefacts; missing metadata, corrupt file or feature mismatch → no model, no crash.
 - Contract check: responses validate against `contracts/openapi-ml-scorer-v1.yaml`.
 - Latency: p95 under 50 ms, measured in a test and recorded in the report.

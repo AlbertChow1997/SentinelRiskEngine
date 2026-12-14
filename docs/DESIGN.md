@@ -1096,6 +1096,8 @@ Context columns follow §7.4 with these precise rules, which the Java builder sh
 
 For each feature, compare the request's value with the training distribution (stored in metadata as percentiles). Rank features by how unusual they are **and** in which direction fraud usually goes; return the top 3 with a human-readable description (e.g. "Amount is 12.4× the customer's 30-day average"). Clearly documented as heuristic; SHAP in v1.1.
 
+As built (RISK-55), training stores per feature, from the training rows only, the 0th–100th percentiles and a `strength = 2 × AUC − 1` of the feature alone against the fraud label (sign = direction, size = how strongly). For a request, `contribution = strength × (2 × F(x) − 1)`, with F(x) the mid-rank share of training values below x. The three largest `|contribution|` are returned, largest first, rounded to two decimals. `hourOfDay` is excluded because its risk is not one-directional (`isNight` carries it). Known limits: contributions are relative to the typical training value, not to "harmless", so a normal payment can show small positive factors, and interactions between features are ignored. Model artefacts without `explanations` in `metadata.json` still score, with `factors: []`.
+
 ### 9.7 Serving
 
 - Load the model once at startup (FastAPI lifespan). If loading fails → `/health` reports `modelLoaded: false`, `/v1/score` returns 503.

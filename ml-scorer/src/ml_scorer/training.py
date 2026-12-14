@@ -33,6 +33,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from ml_scorer.api.schemas import ModelInfo, ModelMetrics, TrainingData
+from ml_scorer.explain import Explainer
 from ml_scorer.features import FEATURE_NAMES, build_features
 from ml_scorer.scoring import to_score
 
@@ -73,6 +74,7 @@ class Evaluation:
 @dataclass(frozen=True)
 class TrainingResult:
     model: HistGradientBoostingClassifier
+    explainer: Explainer
     model_eval: Evaluation
     baseline_eval: Evaluation
     cutoff: datetime
@@ -164,6 +166,8 @@ def train(frame: pd.DataFrame, start: datetime) -> TrainingResult:
 
     return TrainingResult(
         model=model,
+        # Fitted on the training rows only, like the model.
+        explainer=Explainer.fit(features[is_train], y_train),
         model_eval=evaluate(y_test, model_p),
         baseline_eval=evaluate(y_test, _fraud_probability(baseline, features[~is_train])),
         cutoff=start + timedelta(days=TRAIN_DAYS),
@@ -213,6 +217,7 @@ def metadata(result: TrainingResult, data: dict[str, Any]) -> dict[str, Any]:
             "testFraudRate": round(result.test_fraud_rate, 4),
         },
         "fraudClassWeight": FRAUD_CLASS_WEIGHT,
+        "explanations": result.explainer.to_json(),
         "generatorVersion": data.get("generatorVersion"),
         # joblib files only load reliably with the scikit-learn version that wrote them.
         "sklearnVersion": sklearn.__version__,

@@ -99,7 +99,7 @@ def create_app(store: ModelStore | None = None) -> FastAPI:
         if store.model is None or store.info is None:
             return model_not_loaded()
         started = time.perf_counter()
-        result = score_transaction(store.model, store.info.model_version, body)
+        result = score_transaction(store.model, store.info.model_version, store.explainer, body)
         latency_ms = (time.perf_counter() - started) * 1000
         # Identifiers and the result only; never the request payload.
         logger.info(

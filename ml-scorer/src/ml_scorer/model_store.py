@@ -8,6 +8,7 @@ import sklearn
 from sklearn.base import ClassifierMixin
 
 from ml_scorer.api.schemas import ModelInfo
+from ml_scorer.explain import Explainer
 from ml_scorer.features import FEATURE_NAMES
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,8 @@ class ModelStore:
 
     info: ModelInfo | None = None
     model: ClassifierMixin | None = None
+    # None for artefacts from before RISK-55: scores still work, with no factors.
+    explainer: Explainer | None = None
 
     @property
     def loaded(self) -> bool:
@@ -54,6 +57,10 @@ class ModelStore:
                     trained_with,
                     sklearn.__version__,
                 )
+            explanations = metadata.get("explanations")
+            explainer = Explainer.from_json(explanations) if explanations else None
+            if explainer is None:
+                logger.warning("Model metadata has no explanations; /v1/score returns no factors")
             model = joblib.load(model_path)
         except Exception:
             logger.exception(
@@ -61,4 +68,4 @@ class ModelStore:
             )
             return cls()
         logger.info("Loaded model %s from %s", info.model_version, model_path)
-        return cls(info=info, model=model)
+        return cls(info=info, model=model, explainer=explainer)

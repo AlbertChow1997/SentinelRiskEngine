@@ -43,6 +43,7 @@ def test_metadata_matches_the_model_info_contract(
     assert info.training_data.rows == small_data["rows"]
     assert meta["sklearnVersion"]
     assert meta["baseline"]["algorithm"] == "LogisticRegression"
+    assert set(meta["explanations"]) == set(FEATURE_NAMES)
     assert info == model_info(small_result, small_data)
 
 
