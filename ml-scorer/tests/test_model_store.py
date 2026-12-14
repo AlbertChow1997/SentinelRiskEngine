@@ -48,3 +48,15 @@ def test_store_with_metadata_but_no_model_is_not_loaded(saved_dir: Path) -> None
     info = ModelStore.load(saved_dir / "model.joblib").info
 
     assert not ModelStore(info=info).loaded
+
+
+def test_metadata_without_explanations_still_scores(saved_dir: Path) -> None:
+    path = saved_dir / METADATA_FILE
+    meta = json.loads(path.read_text(encoding="utf-8"))
+    del meta["explanations"]
+    path.write_text(json.dumps(meta), encoding="utf-8")
+
+    store = ModelStore.load(saved_dir / "model.joblib")
+
+    assert store.loaded
+    assert store.explainer is None

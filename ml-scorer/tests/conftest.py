@@ -61,7 +61,11 @@ def small_result(small_frame: pd.DataFrame) -> TrainingResult:
 
 @pytest.fixture(scope="session")
 def trained_store(small_result: TrainingResult, small_data: dict[str, Any]) -> ModelStore:
-    return ModelStore(info=model_info(small_result, small_data), model=small_result.model)
+    return ModelStore(
+        info=model_info(small_result, small_data),
+        model=small_result.model,
+        explainer=small_result.explainer,
+    )
 
 
 @pytest.fixture

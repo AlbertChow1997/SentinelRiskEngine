@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from ml_scorer.explain import EXPLAINED_FEATURES
 from ml_scorer.model_store import ModelStore
 from ml_scorer.scoring import to_score
 
@@ -100,6 +101,8 @@ def test_score_contract_examples(
     assert body["transactionId"] == payload["transactionId"]
     assert body["modelVersion"] == "hgb-1.0.0"
     assert body["score"] == int(to_score(body["fraudProbability"]))
+    assert len(body["factors"]) == 3
+    assert {f["feature"] for f in body["factors"]} <= set(EXPLAINED_FEATURES)
 
 
 def test_score_is_deterministic(loaded_client: TestClient, normal_request: dict[str, Any]) -> None:

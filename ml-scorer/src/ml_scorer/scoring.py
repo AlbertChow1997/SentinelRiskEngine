@@ -5,6 +5,7 @@ import numpy.typing as npt
 from sklearn.base import ClassifierMixin
 
 from ml_scorer.api.schemas import ScoreRequest, ScoreResponse
+from ml_scorer.explain import Explainer
 from ml_scorer.features import build_features, request_frame
 
 
@@ -18,7 +19,10 @@ def to_score(probability: npt.ArrayLike) -> npt.NDArray[np.int64]:
 
 
 def score_transaction(
-    model: ClassifierMixin, model_version: str, request: ScoreRequest
+    model: ClassifierMixin,
+    model_version: str,
+    explainer: Explainer | None,
+    request: ScoreRequest,
 ) -> ScoreResponse:
     """Score one request with the features training used (`build_features`)."""
     features = build_features(request_frame(request))
@@ -28,5 +32,5 @@ def score_transaction(
         score=int(to_score(probability)),
         fraud_probability=probability,
         model_version=model_version,
-        factors=[],  # top-3 factor explanations arrive in RISK-55
+        factors=explainer.factors(request, features.iloc[0]) if explainer else [],
     )
