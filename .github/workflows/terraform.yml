@@ -71,8 +71,9 @@ jobs:
           terraform -chdir="$TF_ROOT" test
 
   plan:
-    # No credentials on forks, push events, Dependabot runs (no OIDC token), or before
-    # approved bootstrap/configuration. Dependabot bumps are planned manually.
+    # No credentials on forks, push events, or before approved bootstrap/configuration.
+    # The dependabot[bot] check is defence in depth: Dependabot is off (D20), but a bot PR
+    # from a re-enabled config must never get the plan role (it has no OIDC token anyway).
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&

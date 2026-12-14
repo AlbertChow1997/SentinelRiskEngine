@@ -1,0 +1,71 @@
+name: dependency-scan
+
+# Known-vulnerability scan of third-party dependencies (TECH_DECISIONS.md D20, RISK-182).
+# It replaces the safety net Dependabot used to provide: CodeQL only analyses our own code,
+# `trivy config` only checks Terraform and `trivy image` only runs on deployed images.
+
+on:
+  pull_request:
+    paths:
+      - "frontend/package-lock.json"
+      - "**/uv.lock"
+      - "**/pom.xml"
+      - ".github/workflows/dependency-scan.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/package-lock.json"
+      - "**/uv.lock"
+      - "**/pom.xml"
+      - ".github/workflows/dependency-scan.yml"
+  # Weekly, so a newly published CVE in an unchanged lockfile still fails a run.
+  # A failed scheduled run is emailed by GitHub; the owner of the affected component opens an upgrade PR.
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-scan-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scan:
+    name: Dependency vulnerabilities (npm, uv, Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: "**/pom.xml"
+
+      # Trivy resolves Maven dependencies from ~/.m2 when it scans offline. Filling the cache with
+      # the Maven Wrapper first gives a complete transitive tree and avoids Maven Central rate limits.
+      - name: Resolve Maven dependencies into the local repository
+        run: |
+          for project in backend payment-gateway; do
+            if [ -f "$project/pom.xml" ]; then
+              (cd "$project" && ./mvnw -B -ntp -q dependency:go-offline)
+            fi
+          done
+
+      - name: Scan lockfiles and POMs (HIGH/CRITICAL with a fix fails)
+        run: >-
+          docker run --rm
+          -v "$PWD":/work:ro
+          -v "$HOME/.m2":/root/.m2:ro
+          aquasec/trivy:0.76.2 fs
+          --scanners vuln
+          --severity HIGH,CRITICAL
+          --ignore-unfixed
+          --offline-scan
+          --timeout 15m
+          --exit-code 1
+          /work
