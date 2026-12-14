@@ -13,10 +13,21 @@ COPY README.md ./
 COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
+# Trains the model the image serves. The data is synthetic and seeded (42), so every build gets the
+# same dataset; no model binary is kept in Git. train.py exits non-zero, failing the build, when the
+# model misses the DESIGN.md 9.5 bar. The dev group (matplotlib for the report) stays in this stage.
+FROM build AS train
+RUN uv sync --locked --no-editable
+COPY training ./training
+RUN .venv/bin/python training/generate_data.py \
+ && .venv/bin/python training/train.py --reports-dir /tmp/reports
+
 FROM python:3.12-slim
 RUN useradd --system --uid 10001 --no-create-home app
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
+# MODEL_PATH defaults to models/model.joblib, relative to /app.
+COPY --from=train /app/models /app/models
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER app
 EXPOSE 8000

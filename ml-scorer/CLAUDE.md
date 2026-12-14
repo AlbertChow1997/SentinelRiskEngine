@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; RISK-55 adds `explain.py` (heuristic top-3 factors from training percentiles, `DESIGN.md` §9.6). Getting a trained model into the image is RISK-56.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; RISK-55 adds `explain.py` (heuristic top-3 factors from training percentiles, `DESIGN.md` §9.6). RISK-56 trains the model inside the image build (Dockerfile `train` stage), adds `scripts/image-smoke.sh`, and makes `ci-ml.yml` run on every PR with `.github/scripts/ml-changes.sh` deciding whether there is work, so its checks always report.
 
 ## Staging
 
@@ -34,6 +34,8 @@ uv run pytest                                              # tests, including th
 uv run uvicorn ml_scorer.api.main:app --reload --port 8000 # local server
 uv run python training/generate_data.py                    # synthetic data -> data/transactions.csv (git-ignored)
 uv run python training/train.py                            # train, evaluate and write models/ and reports/
+docker build --platform linux/arm64 -t ml-scorer .         # image; trains its own model in the build
+scripts/image-smoke.sh ml-scorer                           # run the image: model loaded, /v1/score answers
 ```
 
 ## Conventions

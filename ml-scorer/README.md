@@ -22,7 +22,8 @@ Working conventions for this folder are in [`CLAUDE.md`](CLAUDE.md).
 uv sync                                                    # Python 3.12 + dependencies from uv.lock
 uv run pytest                                              # tests, including the contract check
 uv run uvicorn ml_scorer.api.main:app --reload --port 8000 # http://localhost:8000/health
-docker build --platform linux/arm64 -t ml-scorer .         # the image deployed to the ARM64 host
+docker build --platform linux/arm64 -t ml-scorer .         # the image deployed to the ARM64 host; trains its model in the build
+scripts/image-smoke.sh ml-scorer                           # smoke-test the image (model loaded, /v1/score answers)
 ```
 
 ## Synthetic training data
