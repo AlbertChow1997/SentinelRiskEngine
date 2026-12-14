@@ -896,8 +896,8 @@ Release 2 backlog items: RISK-82, RISK-83 (Section 10.11).
 ```text
 frontend/src/
 ├── api/
-│   ├── schema.d.ts          # generated: npx openapi-typescript ../contracts/openapi-risk-engine-v1.yaml -o src/api/schema.d.ts
-│   ├── client.ts            # openapi-fetch client, baseUrl '' (proxy), X-Request-Id
+│   ├── generated/           # npm run generate:api: risk-engine.ts, payment-gateway.ts, llm-insights.ts (never edited)
+│   ├── client.ts            # one openapi-fetch client per service, same origin (proxy), X-Request-Id
 │   └── hooks/               # useAssessments, useAssessment, useReview, useStats, useSimulate
 ├── mocks/
 │   ├── handlers.ts          # MSW handlers built from contract examples

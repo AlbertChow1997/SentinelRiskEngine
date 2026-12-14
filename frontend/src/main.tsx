@@ -14,10 +14,20 @@ if (!rootElement) {
 const router = createBrowserRouter(routes)
 const queryClient = createQueryClient()
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
-)
+// Development only: answer /api from the MSW mocks (DESIGN.md §8.4). The dynamic import keeps
+// the mocks and the worker out of production builds.
+async function enableMocks(): Promise<void> {
+  if (!import.meta.env.DEV || import.meta.env.VITE_USE_MOCKS !== 'true') return
+  const { worker } = await import('./mocks/browser')
+  await worker.start({ onUnhandledFrame: 'bypass' })
+}
+
+void enableMocks().then(() => {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+})

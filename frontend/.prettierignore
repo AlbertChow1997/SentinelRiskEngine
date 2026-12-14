@@ -6,3 +6,5 @@ package-lock.json
 *.md
 playwright-report
 test-results
+# Generated from contracts/ by npm run generate:api; api-codegen.test.ts checks them byte for byte.
+src/api/generated
