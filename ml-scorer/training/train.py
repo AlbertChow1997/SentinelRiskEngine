@@ -16,8 +16,18 @@ from pathlib import Path
 
 import pandas as pd
 
+from ml_scorer.benchmark import measure_latency
 from ml_scorer.report import write_report
-from ml_scorer.training import metadata, model_info, save_model, train
+from ml_scorer.training import (
+    MODEL_VERSION,
+    metadata,
+    model_info,
+    save_model,
+    split_mask,
+    train,
+)
+
+LATENCY_ROWS = 500
 
 
 def main() -> int:
@@ -34,11 +44,15 @@ def main() -> int:
 
     started = time.perf_counter()
     frame = pd.read_csv(args.data, parse_dates=["transaction_time"])
-    result = train(frame, start=datetime.fromisoformat(data["config"]["start"]))
+    start = datetime.fromisoformat(data["config"]["start"])
+    result = train(frame, start=start)
     save_model(result, metadata(result, data), args.models_dir)
-    description = model_info(result, data).training_data.description
-    report = write_report(result, description, args.reports_dir)
     elapsed = time.perf_counter() - started
+
+    test_rows = frame[~split_mask(frame["transaction_time"], start)].head(LATENCY_ROWS)
+    latency = measure_latency(result.model, MODEL_VERSION, result.explainer, test_rows)
+    description = model_info(result, data).training_data.description
+    report = write_report(result, description, args.reports_dir, latency)
 
     m, b = result.model_eval, result.baseline_eval
     print(
@@ -47,6 +61,7 @@ def main() -> int:
     print(f"PR-AUC {m.pr_auc:.3f} (baseline {b.pr_auc:.3f}), ROC-AUC {m.roc_auc:.3f}")
     print(f"Score >= 50: precision {m.precision[50]:.3f}, recall {m.recall[50]:.3f}")
     print(f"Score >= 70: precision {m.precision[70]:.3f}, recall {m.recall[70]:.3f}")
+    print(f"Scoring latency: p50 {latency.p50_ms:.1f} ms, p95 {latency.p95_ms:.1f} ms")
     print(f"Model: {args.models_dir / 'model.joblib'}  Report: {report}")
     if result.too_good:
         print("Warning: PR-AUC is above 0.98; the synthetic patterns are too easy.")

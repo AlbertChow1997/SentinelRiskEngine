@@ -7,7 +7,7 @@ Owner: Zheng Liu (@zliu-59). Design: `docs/DESIGN.md` §9. Contract: `contracts/
 
 ## Status
 
-Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; RISK-55 adds `explain.py` (heuristic top-3 factors from training percentiles, `DESIGN.md` §9.6). RISK-56 trains the model inside the image build (Dockerfile `train` stage), adds `scripts/image-smoke.sh`, and makes `ci-ml.yml` run on every PR with `.github/scripts/ml-changes.sh` deciding whether there is work, so its checks always report.
+Scaffolded in RISK-50: `/health` and `/v1/model-info` (503 until a model exists). RISK-51 adds the synthetic data generator (`synthetic.py`, `context.py`, `training/generate_data.py`). RISK-52 adds `features.py` (`build_features()`, `request_frame()`). RISK-53 adds `training.py`, `report.py`, `scoring.py` and `training/train.py`. RISK-54 adds `/v1/score`: `ModelStore.load()` reads `model.joblib` + `metadata.json` from `MODEL_PATH` at startup and `scoring.score_transaction()` scores; RISK-55 adds `explain.py` (heuristic top-3 factors from training percentiles, `DESIGN.md` §9.6). RISK-56 trains the model inside the image build (Dockerfile `train` stage), adds `scripts/image-smoke.sh`, and makes `ci-ml.yml` run on every PR with `.github/scripts/ml-changes.sh` deciding whether there is work, so its checks always report. RISK-57 adds `docs/model-card.md` and `benchmark.py` (in-process scoring latency, recorded in the report by `train.py`).
 
 ## Staging
 
@@ -64,4 +64,5 @@ scripts/image-smoke.sh ml-scorer                           # run the image: mode
 - `test_explain.py`: mid-rank position, strength direction, ranking, ties, every description, `hourOfDay` never shown.
 - `test_model_store.py`: loading saved artefacts; missing metadata, corrupt file or feature mismatch → no model, no crash.
 - Contract check: responses validate against `contracts/openapi-ml-scorer-v1.yaml`.
-- Latency: p95 under 50 ms, measured in a test and recorded in the report.
+- Latency: p95 under 50 ms, measured in `test_api.py` (HTTP) and `test_benchmark.py`, and recorded in the report by `train.py`.
+- Keep `docs/model-card.md` in step with the report: update its metrics and change log whenever the model or its data changes.
