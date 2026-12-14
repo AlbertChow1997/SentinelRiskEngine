@@ -7,7 +7,7 @@
 - **Data:** Synthetic, seed 42, 100,000 transactions over 60 days; trained on the first 48, evaluated on the last 12
 - **Split (time-based):** train before 19 Oct 2026 UTC (76,224 rows), test after (23,776 rows, fraud rate 1.93%)
 - **Fraud class weight:** 3x (scores rank risk; they are not calibrated probabilities)
-- **Trained at:** 2026-11-29T20:48:43+00:00
+- **Trained at:** 2026-12-14T15:30:45+00:00
 
 ## Metrics on the test days
 
@@ -58,3 +58,11 @@ Score >= 70:
 ## Precision-recall curve
 
 ![Precision-recall curve](pr-curve.png)
+
+## Scoring latency (`DESIGN.md` 9.7)
+
+In-process `score_transaction()` (features, model and factors, no HTTP) over 500 test rows, on the machine that ran `train.py`. Hardware-dependent; the API test measures the HTTP path too.
+
+| p50 | p95 | p99 | Target | |
+|---|---|---|---|---|
+| 2.5 ms | 4.7 ms | 5.8 ms | p95 < 50 ms | met |

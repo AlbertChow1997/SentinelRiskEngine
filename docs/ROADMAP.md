@@ -131,7 +131,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | Key | Summary | Milestone | Status |
 |---|---|---|---|
 | RISK-140 | Write `openapi-ml-scorer-v1.yaml` | Bootstrap | Done |
-| RISK-50 … RISK-57 | ML scorer backlog (`DESIGN.md` §9.9); RISK-50 … RISK-53 done (#113, #128, #130, #131), RISK-54, RISK-55 and RISK-56 in review | M1 | In progress |
+| RISK-50 … RISK-57 | ML scorer backlog (`DESIGN.md` §9.9); RISK-50 … RISK-53 done (#113, #128, #130, #131), RISK-54 … RISK-57 in review | M1 | In progress |
 | RISK-95 … RISK-98 | ML feedback loop (`DESIGN.md` §9.10) | M2 | To do |
 | RISK-141 | `llm-insights` FastAPI scaffold, settings, health, Alembic baseline, `ci-llm.yml` | M4 | To do |
 | RISK-142 | `LlmProvider`, `StubProvider`, `BedrockProvider` with stubbed boto3 tests | M4 | To do |
@@ -186,6 +186,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 11 Nov 2026 | Tracking moved from Jira to GitHub Issues and a GitHub Project; `RISK-<n>` stays as the backlog ID (Section 8). MIT licence added. |
 | 11 Nov 2026 | Schedule re-planned into milestones M0–M5 (this document). Old dates (29 Nov, 13 Dec) withdrawn. Awaiting team sign-off. |
 | 13 Nov 2026 | `contracts/openapi-ml-scorer-v1.yaml` written (RISK-140): `POST /v1/score`, `GET /v1/model-info`, `GET /health`. Q16 closed. Freezes at H1 (Tue 1 Dec). |
+| 14 Dec 2026 | Model card (RISK-57): `docs/model-card.md` (intended use, synthetic data, metrics vs baseline, recall by pattern, explanation heuristic, limits including UTC hours and the illustrative high-risk country list). `train.py` now records in-process scoring latency in the report: p95 4.7 ms (bar 50 ms). The M1 ML scorer backlog is complete once #146 … #149 merge. |
 | 14 Dec 2026 | ML image and CI (RISK-56): the Dockerfile trains the served model in a build stage from the seeded synthetic data (no model binary in Git; a model below the §9.5 bar fails the build) and CI smoke-tests the ARM64 image. `ci-ml.yml` now runs on every PR and skips its work when no ML input changed, so its checks always report. Hand-off H2 (runnable image with a model) is ready once merged. |
 | 14 Dec 2026 | Factor explanations (RISK-55): heuristic top-3 factors from training percentiles and a per-feature fraud strength (2 × AUC − 1), stored in `metadata.json`; `hourOfDay` excluded. SHAP stays v1.1. |
 | 14 Dec 2026 | `/v1/score` (RISK-54): the model and `metadata.json` load once at startup; a missing, corrupt or feature-mismatched artefact keeps the service up with `modelLoaded: false` and 503 on scoring. p95 latency 8 ms over 200 requests in the test (bar 50 ms). Factors stay empty until RISK-55; the image gets a model in RISK-56. RISK-51 … RISK-53 merged. |

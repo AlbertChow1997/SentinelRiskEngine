@@ -12,6 +12,7 @@ matplotlib.use("Agg")  # no display; must run before pyplot is imported
 
 import matplotlib.pyplot as plt
 
+from ml_scorer.benchmark import TARGET_P95_MS, Latency
 from ml_scorer.training import (
     FRAUD_CLASS_WEIGHT,
     MIN_PR_AUC,
@@ -26,12 +27,17 @@ CURVE_FILE = "pr-curve.png"
 REPORT_FILE = "model-report.md"
 
 
-def write_report(result: TrainingResult, data_description: str, reports_dir: Path) -> Path:
+def write_report(
+    result: TrainingResult,
+    data_description: str,
+    reports_dir: Path,
+    latency: Latency | None = None,
+) -> Path:
     """Write the markdown report and the PR curve; return the report's path."""
     reports_dir.mkdir(parents=True, exist_ok=True)
     _plot_curves(result, reports_dir / CURVE_FILE)
     path = reports_dir / REPORT_FILE
-    path.write_text(render_markdown(result, data_description), encoding="utf-8")
+    path.write_text(render_markdown(result, data_description, latency), encoding="utf-8")
     return path
 
 
@@ -63,7 +69,9 @@ def _metrics_rows(evaluation: Evaluation) -> list[str]:
     return cells
 
 
-def render_markdown(result: TrainingResult, data_description: str) -> str:
+def render_markdown(
+    result: TrainingResult, data_description: str, latency: Latency | None = None
+) -> str:
     model, baseline = result.model_eval, result.baseline_eval
     lines = [
         "# ML scorer: model evaluation report",
@@ -130,4 +138,18 @@ def render_markdown(result: TrainingResult, data_description: str) -> str:
         f"![Precision-recall curve]({CURVE_FILE})",
         "",
     ]
+    if latency is not None:
+        lines += [
+            "## Scoring latency (`DESIGN.md` 9.7)",
+            "",
+            f"In-process `score_transaction()` (features, model and factors, no HTTP) over"
+            f" {latency.requests:,} test rows, on the machine that ran `train.py`."
+            " Hardware-dependent; the API test measures the HTTP path too.",
+            "",
+            "| p50 | p95 | p99 | Target | |",
+            "|---|---|---|---|---|",
+            f"| {latency.p50_ms:.1f} ms | {latency.p95_ms:.1f} ms | {latency.p99_ms:.1f} ms"
+            f" | p95 < {TARGET_P95_MS} ms | {_check(latency.meets_target)} |",
+            "",
+        ]
     return "\n".join(lines)
