@@ -1,8 +1,9 @@
+import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -11,11 +12,15 @@ from referencing import Registry
 from referencing.jsonschema import DRAFT202012
 
 from ml_scorer.api.main import create_app
-from ml_scorer.api.schemas import ModelInfo, ModelMetrics, TrainingData
 from ml_scorer.model_store import ModelStore
+from ml_scorer.synthetic import GeneratorConfig, dataset_metadata, generate_transactions
+from ml_scorer.training import TrainingResult, model_info, train
 
 CONTRACT_PATH = Path(__file__).resolve().parents[2] / "contracts" / "openapi-ml-scorer-v1.yaml"
 CONTRACT_URI = "urn:contract:ml-scorer"
+
+# Small enough to train in CI in seconds; shared by the smoke, API and latency tests.
+SMALL_CONFIG = GeneratorConfig(rows=2_000, customers=150, merchants=40)
 
 
 @pytest.fixture(scope="session")
@@ -37,25 +42,26 @@ def contract_validator(contract: dict[str, Any]) -> Any:
     return validate
 
 
-@pytest.fixture
-def model_info() -> ModelInfo:
-    return ModelInfo(
-        model_version="hgb-test",
-        algorithm="HistGradientBoostingClassifier",
-        trained_at=datetime(2026, 11, 17, tzinfo=UTC),
-        features=["logAmount", "amountToAvgRatio"],
-        metrics=ModelMetrics(
-            pr_auc=0.7,
-            roc_auc=0.95,
-            precision_at_50=0.6,
-            recall_at_50=0.75,
-            precision_at_70=0.8,
-            recall_at_70=0.6,
-        ),
-        training_data=TrainingData(
-            synthetic=True, description="Synthetic, seed 42", rows=2000, fraud_rate=0.02
-        ),
-    )
+@pytest.fixture(scope="session")
+def small_frame() -> pd.DataFrame:
+    return generate_transactions(SMALL_CONFIG)
+
+
+@pytest.fixture(scope="session")
+def small_data(small_frame: pd.DataFrame) -> dict[str, Any]:
+    # Round-trip through JSON, as train.py reads the generator's .meta.json.
+    meta: dict[str, Any] = json.loads(json.dumps(dataset_metadata(SMALL_CONFIG, small_frame)))
+    return meta
+
+
+@pytest.fixture(scope="session")
+def small_result(small_frame: pd.DataFrame) -> TrainingResult:
+    return train(small_frame, start=SMALL_CONFIG.start)
+
+
+@pytest.fixture(scope="session")
+def trained_store(small_result: TrainingResult, small_data: dict[str, Any]) -> ModelStore:
+    return ModelStore(info=model_info(small_result, small_data), model=small_result.model)
 
 
 @pytest.fixture
@@ -65,6 +71,6 @@ def client() -> Iterator[TestClient]:
 
 
 @pytest.fixture
-def loaded_client(model_info: ModelInfo) -> Iterator[TestClient]:
-    with TestClient(create_app(ModelStore(info=model_info))) as c:
+def loaded_client(trained_store: ModelStore) -> Iterator[TestClient]:
+    with TestClient(create_app(trained_store)) as c:
         yield c

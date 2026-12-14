@@ -1,4 +1,6 @@
+import json
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -6,8 +8,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from ml_scorer.api.schemas import Health, ModelInfo, ProblemDetail
+from ml_scorer.api.schemas import Health, ModelInfo, ProblemDetail, ScoreRequest, ScoreResponse
 from ml_scorer.model_store import ModelStore
+from ml_scorer.scoring import score_transaction
 from ml_scorer.settings import Settings
 
 REQUEST_ID_HEADER = "X-Request-Id"
@@ -81,6 +84,37 @@ def create_app(store: ModelStore | None = None) -> FastAPI:
         if store.info is None:
             return model_not_loaded()
         return store.info
+
+    @app.post(
+        "/v1/score",
+        response_model=ScoreResponse,
+        response_model_by_alias=True,
+        tags=["Scoring"],
+        responses={503: {"model": ProblemDetail}},
+    )
+    def score(request: Request, body: ScoreRequest) -> ScoreResponse | JSONResponse:
+        # A plain `def`: FastAPI runs it in the thread pool, so CPU-bound scoring does not block
+        # the event loop that serves /health.
+        store: ModelStore = request.app.state.store
+        if store.model is None or store.info is None:
+            return model_not_loaded()
+        started = time.perf_counter()
+        result = score_transaction(store.model, store.info.model_version, body)
+        latency_ms = (time.perf_counter() - started) * 1000
+        # Identifiers and the result only; never the request payload.
+        logger.info(
+            json.dumps(
+                {
+                    "event": "scored",
+                    "requestId": request.state.request_id,
+                    "transactionId": result.transaction_id,
+                    "score": result.score,
+                    "modelVersion": result.model_version,
+                    "latencyMs": round(latency_ms, 2),
+                }
+            )
+        )
+        return result
 
     return app
 
