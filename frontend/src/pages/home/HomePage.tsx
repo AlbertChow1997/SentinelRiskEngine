@@ -36,7 +36,7 @@ export function HomePage() {
             <span aria-hidden="true" className="size-1.5 rounded-full bg-hero-accent" />
             {hero.badge}
           </p>
-          <h1 className="mt-8 text-5xl leading-[1.02] font-bold tracking-tighter sm:text-7xl">
+          <h1 className="mt-8 space-y-2 text-5xl leading-[1.12] font-bold tracking-tighter sm:space-y-3 sm:text-7xl">
             {hero.headline.map((line) => (
               <span key={line} className="block">
                 {line}
