@@ -4,7 +4,7 @@ import { Reveal } from '@/components/motion/Reveal'
 import { Button } from '@/components/ui/button'
 import { DeveloperSnippet } from './DeveloperSnippet'
 import { HowItWorks, KpiStrip, ProductShowcase } from './sections'
-import { WaveBackdrop } from './WaveBackdrop'
+import { WaveBackdrop } from '@/components/brand/WaveBackdrop'
 
 // Hero copy in one place, so wording can be tuned without touching the layout.
 const hero = {
