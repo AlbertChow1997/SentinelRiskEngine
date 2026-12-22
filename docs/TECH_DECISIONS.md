@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Purpose** | Why each technology was chosen: one comparison table per decision, the chosen option, the ADR that records it and when to look again |
-| **Last updated** | 19 Nov 2026 |
+| **Last updated** | 9 Dec 2026 |
 | **Update when** | Any new dependency, service, cloud resource or replacement — in the same PR as the change |
 
 **Status values.** *Accepted* — agreed and in force.
@@ -36,6 +36,7 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | D17 | Work tracking | GitHub Issues + GitHub Projects | Accepted | — (process tooling; recorded here) |
 | D18 | AWS Region | eu-north-1 (project-locked) | Accepted | [0015](adr/0015-staging-region-eu-north-1.md) |
 | D19 | Network between the staging accounts | Cross-account VPC peering (verify first); public + TLS fallback | Accepted, pending spike RISK-166 | [0017](adr/0017-three-account-staging-hosts.md) |
+| D21 | Frontend forms and validation | React Hook Form + Zod | Proposed (Jiajun, RISK-32) | — (`DESIGN.md` §8.1; recorded here) |
 
 ## ADR index
 
@@ -291,3 +292,15 @@ both ways is overhead with no benefit. The `RISK-<n>` keys stay as backlog IDs i
 
 **Chosen:** cross-account VPC peering with fixed host IPs (ADR-0017), verified in RISK-166 before anything depends on it. The public + TLS option is the fallback.
 **Review:** after the RISK-166 spike.
+
+## D21 — Frontend forms and validation
+
+| Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
+|---|---|---|---|---|---|
+| **React Hook Form + Zod** (`@hookform/resolvers`) | Strong: uncontrolled inputs keep typing fast; one Zod schema mirrors the contract's request schema and types the form; `setError` puts the API's 400 field errors on the same fields | Low–medium | Free. The simulator's lazily loaded chunk, libraries included, is about 41 KB gzip; the main bundle is unchanged | Widely used; common in React job descriptions | Three small dependencies to upgrade |
+| TanStack Form + Zod | Good: type-safe, and matches the TanStack Query and Table we already use | Medium: newer, with fewer examples | Free | Growing | Smaller community when stuck |
+| Formik + Yup | Works, but controlled inputs re-render on every keystroke | Low | Free | Older; fewer recent releases | Maintenance risk |
+| Plain React state with hand-written checks | Enough for one or two fields (the review dialog uses it) | Low | No dependency | Neutral | Validation drifts from the contract as forms grow |
+
+**Chosen:** React Hook Form + Zod, as `DESIGN.md` §8.1 lists, first used by the transaction simulator (RISK-32): react-hook-form 7.93, zod 4.6, @hookform/resolvers 7.0.
+Proposed until Jiajun approves the RISK-32 PR. **Review:** when the payments UI (RISK-90 … RISK-94) adds its forms.

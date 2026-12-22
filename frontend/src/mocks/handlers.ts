@@ -4,12 +4,16 @@ import type {
   ProblemDetail,
   ReviewRequest,
   RiskAssessment,
+  RiskAssessmentRequest,
   StatsSummary,
+  ValidationProblem,
 } from '@/api/types'
 import { auditEventsFor, createAssessmentFixtures } from './fixtures/assessments'
+import { assessRequest, samePayload, validateRequest } from './riskModel'
 
 // Mock risk engine (contracts/openapi-risk-engine-v1.yaml) for `VITE_USE_MOCKS=true` and tests.
-// Handlers follow the contract's behaviour: paging, filters, sort, 404 and 409 Problem Details.
+// Handlers follow the contract's behaviour: paging, filters, sort, 404 and 409 Problem Details,
+// and new assessments scored by `riskModel.ts` (validation, idempotent replay, conflicts).
 // Gateway and LLM insights handlers are added with their pages (RISK-90, RISK-128).
 
 const SORT_FIELDS = ['assessedAt', 'riskScore', 'amount'] as const
@@ -19,6 +23,20 @@ function problem(status: number, title: string, detail: string, code?: string) {
   const body: ProblemDetail = { type: 'about:blank', title, status, detail, code }
   return HttpResponse.json(body, {
     status,
+    headers: { 'Content-Type': 'application/problem+json' },
+  })
+}
+
+function validationProblem(errors: Record<string, string>) {
+  const body: ValidationProblem = {
+    type: 'about:blank',
+    title: 'Validation failed',
+    status: 400,
+    detail: 'One or more fields are invalid.',
+    errors,
+  }
+  return HttpResponse.json(body, {
+    status: 400,
     headers: { 'Content-Type': 'application/problem+json' },
   })
 }
@@ -42,6 +60,29 @@ export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessm
 
   return [
     http.get('*/api/health', () => HttpResponse.json({ status: 'UP' })),
+
+    http.post('*/api/v1/risk-assessments', async ({ request }) => {
+      const body: unknown = await request.json().catch(() => null)
+      const errors = validateRequest(body)
+      if (Object.keys(errors).length > 0) return validationProblem(errors)
+      const assessmentRequest = body as RiskAssessmentRequest
+
+      // Idempotent on transactionId: the same payload replays the original assessment (200).
+      const existing = store.find((a) => a.transactionId === assessmentRequest.transactionId)
+      if (existing) {
+        return samePayload(assessmentRequest, existing)
+          ? HttpResponse.json(existing)
+          : problem(
+              409,
+              'Conflict',
+              `Transaction ${assessmentRequest.transactionId} was already assessed with different details.`,
+              'IDEMPOTENCY_CONFLICT',
+            )
+      }
+      const assessment = assessRequest(assessmentRequest, store)
+      store.unshift(assessment)
+      return HttpResponse.json(assessment)
+    }),
 
     http.get('*/api/v1/risk-assessments', ({ request }) => {
       const query = new URL(request.url).searchParams
@@ -99,19 +140,10 @@ export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessm
       if (!assessment) return problem(404, 'Not found', 'Assessment not found.')
       const body = (await request.json()) as Partial<ReviewRequest>
       if ((body.decision !== 'APPROVE' && body.decision !== 'DECLINE') || !body.reviewer?.trim()) {
-        return HttpResponse.json(
-          {
-            type: 'about:blank',
-            title: 'Validation failed',
-            status: 400,
-            detail: 'One or more fields are invalid.',
-            errors: {
-              ...(body.decision ? {} : { decision: 'must be APPROVE or DECLINE' }),
-              ...(body.reviewer?.trim() ? {} : { reviewer: 'must not be blank' }),
-            },
-          },
-          { status: 400, headers: { 'Content-Type': 'application/problem+json' } },
-        )
+        return validationProblem({
+          ...(body.decision ? {} : { decision: 'must be APPROVE or DECLINE' }),
+          ...(body.reviewer?.trim() ? {} : { reviewer: 'must not be blank' }),
+        })
       }
       if (assessment.status !== 'PENDING_REVIEW') {
         return problem(

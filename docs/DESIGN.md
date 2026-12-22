@@ -898,7 +898,7 @@ frontend/src/
 ├── api/
 │   ├── generated/           # npm run generate:api: risk-engine.ts, payment-gateway.ts, llm-insights.ts (never edited)
 │   ├── client.ts            # one openapi-fetch client per service, same origin (proxy), X-Request-Id
-│   └── hooks/               # useAssessments, useAssessment, useReview, useStats, useSimulate
+│   └── hooks/               # useAssessments, useAssessment, useReviewAssessment, useStats, useCreateAssessment
 ├── mocks/
 │   ├── handlers.ts          # MSW handlers built from contract examples
 │   └── fixtures/            # ~50 realistic assessments incl. degraded + reviewed
@@ -988,13 +988,15 @@ frontend/src/
 | Assessments | `/product/assessments` | RISK-33 | Built (date-range filter follows) |
 | Assessment detail | `/product/assessments/:id` | RISK-34 | Built (AI summary panel follows with llm-insights) |
 | Review queue | `/product/review` | RISK-35 | Built (reviewer is `demo-analyst` until login, RISK-124) |
-| Transaction simulator | `/product/simulate` | RISK-32 | To do |
+| Transaction simulator | `/product/simulate` | RISK-32 | Built |
 | Blocklist | `/product/blocklist` | RISK-38 (Should) | To do |
 | Settings | avatar menu → `/settings` (reviewer identity comes from login, RISK-124) | RISK-35 | To do |
 
 Until login exists (RISK-124), these pages are reachable without signing in and run against the MSW mock risk engine in development (`VITE_USE_MOCKS=true`). They are not linked from the navigation yet. The list keeps its filters, sort and page in the URL query string (`?decision=REVIEW&sort=riskScore,desc&page=2`), so a view can be bookmarked, shared and restored with the Back button; the page number in the URL is 1-based while the API's is 0-based.
 
 The analytics dashboard (RISK-36) shows the last 24 hours or the last 7 days; the range is kept in the URL (`?range=7d`). It reads `GET /stats/summary` for that window and lists the five latest assessments scored 70 or more in the same window. Approve, review and decline counts are printed on the decision bars instead of repeating them as tiles. Each bar or column is one keyboard stop (arrow keys move between them) with its value in an accessible name and in a tooltip on hover and focus, each chart has a table view, and score bands are named with an icon and a text label as well as a colour. Decline rate by rule, fraud confirmed versus predicted, and review SLA (root `CLAUDE.md` §5.2) need new stats endpoints and follow with RISK-126.
+
+The transaction simulator (RISK-32) sends `POST /risk-assessments` from a form validated with React Hook Form and Zod; the schema mirrors `RiskAssessmentRequest`, and the API's 400 field errors appear next to the same fields. Its presets follow the end-to-end scenarios of Section 12.3: Normal (E1), High amount (E2), High-risk country (`KP`, from the illustrative list in Section 7.3), Blocklisted customer (E3) and Burst ×6 (E4: six payments from one customer, one minute apart, each with its own transaction ID). Every preset generates a new transaction ID; sending the same ID and details again shows the idempotent replay (E5), and the same ID with other details shows the 409. The Blocklisted preset uses `customerId` `cust-blocked-001`, so the seed data (RISK-20) needs that customer on the blocklist for the preset to decline against the real risk engine.
 
 #### 8.8.3 Behaviour that crosses components
 

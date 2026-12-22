@@ -55,6 +55,8 @@ npm run storybook            # component catalogue on :6006 (axe a11y panel)
 - AI summaries are always labelled *"AI-generated, advisory"*. A missing summary is a normal state, not an error.
 - When `/api/health` does not answer within a short timeout, show the "Demo environment is sleeping" banner instead of error screens.
 - Money: format with `Intl.NumberFormat` in the transaction currency; never do arithmetic on amounts in the UI. Use `formatMoney` / `formatDateTime` from `src/lib/format.ts`.
+- Forms: React Hook Form with a Zod schema (`zodResolver`) that mirrors the contract's request schema, like `simulatorForm.ts`. The API stays the authority: map a 400's field errors onto the same fields with `setError`, and a 409 onto the field that caused it. Each input links its hint and error with `aria-describedby`, and the first invalid field gets focus.
+- A page that brings a large library no other page needs loads lazily, like `LazySimulatorPage` (React Hook Form and Zod), so the main bundle stays small.
 - Times: local time on screen, UTC in a tooltip.
 - List pages page, filter and sort on the server. Their state lives in the URL query string (one parse/serialise module per page, like `assessmentSearch.ts`), and every input is part of the TanStack Query key. Tables use TanStack Table v9 (`useTable` + `tableFeatures`, `manualSorting`); sortable headers are buttons inside `<th aria-sort>`.
 - Score bands match the backend: 0–39 Low (green), 40–69 Medium (amber), 70–100 High (red). Always show the text label as well as the colour.
