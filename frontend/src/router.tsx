@@ -5,6 +5,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AssessmentDetailPage } from '@/pages/product/assessment-detail/AssessmentDetailPage'
 import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
 import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
+import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 
@@ -23,6 +24,7 @@ export const routes: RouteObject[] = [
       { path: 'product/assessments', element: <AssessmentsPage /> },
       { path: 'product/assessments/:assessmentId', element: <AssessmentDetailPage /> },
       { path: 'product/review', element: <ReviewQueuePage /> },
+      { path: 'dashboard', element: <DashboardPage /> },
       { path: 'login', element: <PlaceholderPage title="Log in" ticket="RISK-124" /> },
       { path: 'signup', element: <PlaceholderPage title="Sign up" ticket="RISK-124" /> },
       { path: '*', element: <NotFoundPage /> },

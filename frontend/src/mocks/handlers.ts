@@ -132,30 +132,44 @@ export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessm
       return HttpResponse.json(assessment)
     }),
 
-    http.get('*/api/v1/stats/summary', () => {
+    http.get('*/api/v1/stats/summary', ({ request }) => {
+      // Like the API, `from` is inclusive and `to` exclusive. Without them the mock summarises
+      // every fixture (the real API defaults to the last 24 hours before now).
+      const query = new URL(request.url).searchParams
+      const from = query.get('from')
+      const to = query.get('to')
+      if ((from && Number.isNaN(Date.parse(from))) || (to && Number.isNaN(Date.parse(to)))) {
+        return problem(400, 'Bad request', 'Invalid from or to parameter.')
+      }
+      const inWindow = store
+        .filter((a) => !from || Date.parse(a.assessedAt) >= Date.parse(from))
+        .filter((a) => !to || Date.parse(a.assessedAt) < Date.parse(to))
       const count = (decision: RiskAssessment['decision']) =>
-        store.filter((a) => a.decision === decision).length
+        inWindow.filter((a) => a.decision === decision).length
       const body: StatsSummary = {
-        from: store.at(-1)?.assessedAt ?? new Date().toISOString(),
-        to: store[0]?.assessedAt ?? new Date().toISOString(),
-        totalAssessments: store.length,
+        from: from ?? store.at(-1)?.assessedAt ?? new Date().toISOString(),
+        to: to ?? store[0]?.assessedAt ?? new Date().toISOString(),
+        totalAssessments: inWindow.length,
         decisions: {
           APPROVE: count('APPROVE'),
           REVIEW: count('REVIEW'),
           DECLINE: count('DECLINE'),
         },
-        pendingReview: store.filter((a) => a.status === 'PENDING_REVIEW').length,
+        pendingReview: inWindow.filter((a) => a.status === 'PENDING_REVIEW').length,
         averageRiskScore:
-          Math.round((store.reduce((sum, a) => sum + a.riskScore, 0) / store.length) * 10) / 10,
-        degradedCount: store.filter((a) => a.degraded).length,
+          inWindow.length === 0
+            ? 0
+            : Math.round(
+                (inWindow.reduce((sum, a) => sum + a.riskScore, 0) / inWindow.length) * 10,
+              ) / 10,
+        degradedCount: inWindow.filter((a) => a.degraded).length,
         scoreHistogram: Array.from({ length: 10 }, (_, bucket) => ({
           bucketStart: bucket * 10,
-          count: store.filter((a) => Math.min(9, Math.floor(a.riskScore / 10)) === bucket).length,
+          count: inWindow.filter((a) => Math.min(9, Math.floor(a.riskScore / 10)) === bucket)
+            .length,
         })),
       }
       return HttpResponse.json(body)
     }),
   ]
 }
-
-export const handlers = createRiskEngineHandlers()
