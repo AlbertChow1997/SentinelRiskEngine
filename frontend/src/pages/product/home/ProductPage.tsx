@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Ban,
   CreditCard,
   FlaskConical,
   Inbox,
@@ -173,6 +174,12 @@ function AnalystSection() {
         icon={FlaskConical}
         title="Transaction simulator"
         text="Send test transactions to the risk engine."
+      />
+      <Tile
+        to="/product/blocklist"
+        icon={Ban}
+        title="Blocklist"
+        text="Block a customer or merchant by pseudonymous ID."
       />
     </Section>
   )

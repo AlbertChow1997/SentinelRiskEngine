@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { riskEngineApi } from '@/api/client'
-import type { RiskAssessmentRequest } from '@/api/types'
+import type { BlocklistEntry, RiskAssessment, RiskAssessmentRequest } from '@/api/types'
 import { startMockServer } from '@/test/mockServer'
 import { createAssessmentFixtures, FIXTURE_COUNT, FIXTURES_NOW } from './fixtures/assessments'
 
@@ -238,5 +238,62 @@ describe('mock risk engine: new assessments', () => {
     }
     expect(codes.slice(0, 5).flat()).toEqual([])
     expect(codes[5]).toEqual(['VELOCITY_1H'])
+  })
+})
+
+describe('blocklist handlers', () => {
+  const assess = (customerId: string) =>
+    fetch('http://localhost/api/v1/risk-assessments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        transactionId: `txn-${customerId}`,
+        merchantId: 'merch-001',
+        customerId,
+        amount: 20,
+        currency: 'EUR',
+        countryCode: 'IE',
+        transactionTime: '2026-12-01T10:00:00Z',
+      }),
+    }).then((response) => response.json() as Promise<RiskAssessment>)
+
+  it('applies a new entry to the next assessment and forgets it after delete', async () => {
+    const created = await fetch('http://localhost/api/v1/blocklist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'CUSTOMER', value: 'cust-new-9' }),
+    })
+    expect(created.status).toBe(201)
+    const entry = (await created.json()) as BlocklistEntry
+    expect((await assess('cust-new-9')).ruleHits.map((hit) => hit.code)).toContain(
+      'BLOCKLISTED_CUSTOMER',
+    )
+
+    const duplicate = await fetch('http://localhost/api/v1/blocklist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'CUSTOMER', value: 'cust-new-9' }),
+    })
+    expect(duplicate.status).toBe(409)
+
+    const removed = await fetch(`http://localhost/api/v1/blocklist/${entry.id}`, {
+      method: 'DELETE',
+    })
+    expect(removed.status).toBe(204)
+    const again = await fetch(`http://localhost/api/v1/blocklist/${entry.id}`, { method: 'DELETE' })
+    expect(again.status).toBe(404)
+  })
+
+  it('filters by type and validates the body', async () => {
+    const merchants = (await (
+      await fetch('http://localhost/api/v1/blocklist?type=MERCHANT')
+    ).json()) as BlocklistEntry[]
+    expect(merchants.every((e) => e.type === 'MERCHANT')).toBe(true)
+    const invalid = await fetch('http://localhost/api/v1/blocklist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'IP', value: '' }),
+    })
+    expect(invalid.status).toBe(400)
   })
 })

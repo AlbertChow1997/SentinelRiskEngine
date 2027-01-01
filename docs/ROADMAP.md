@@ -120,7 +120,8 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-35 | Review queue at `/product/review` and the review dialog (also on the detail page): approve/decline with a note, 409 and validation handling, cache refresh | M1 | In review |
 | RISK-36 | Analytics dashboard at `/dashboard`: KPI tiles, decision bars, risk score histogram, latest high-risk cases; 24 h / 7 d range in the URL | M1 | In review |
 | RISK-32 | Transaction simulator at `/product/simulate`: React Hook Form + Zod mirroring the contract, API field errors, presets for E1–E4, burst ×6, idempotent replay and 409 | M1 | In review |
-| RISK-37, RISK-38 | Frontend container (Dockerfile + compose) and the blocklist page (`DESIGN.md` §8.2, §8.8.2) | M1 | To do |
+| RISK-37 | Frontend container (Dockerfile + compose) (`DESIGN.md` §8.2) | M1 | To do |
+| RISK-38 | Blocklist page (`DESIGN.md` §8.8.2) | M1 | In review |
 | RISK-90 … RISK-92 | Gateway MSW mock, payments list and payment detail at `/product/payments` (`DESIGN.md` §8.7) | M2 | In review |
 | RISK-93 | Demo checkout at `/product/checkout`: test tokens, Idempotency-Key replay, capture / cancel / refund (`DESIGN.md` §8.7) | M2 | In review |
 | RISK-94 | Cross-links and dashboard payment KPIs (`DESIGN.md` §8.7) | M2 | To do |
@@ -200,6 +201,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 23 Nov 2026 | First apply: bootstrap (state bucket, budget alerts) done; staging stopped at 55/64 because the Free plan refuses t4g.medium. Host set to t4g.small for M0 (ADR-0016); the full stack needs the Paid plan or an x86 type before M1 (RISK-108). |
 | 23 Nov 2026 | RISK-106 re-lands the RISK-103 ECS platform from `main` with the #30 review fixes; #29's foundation fixes go first in a separate PR. Development schedule set to every day 19:00-02:00 Europe/Dublin; RISK-117 (#80, M5) restores the daytime demo window. |
 | 23 Nov 2026 | AWS project is locked to eu-north-1: staging moves there (ADR-0015, RISK-107). Project is on the Free plan with a USD 100 credit; Bedrock cross-Region access and DLM snapshots are open (RISK-108). RISK-103 code found stranded off `main` (RISK-106). |
+| 1 Jan 2027 | RISK-38 blocklist page built on the mock risk engine; new entries change the next mock assessment. |
 | 1 Jan 2027 | RISK-125/126 product home by role and role-based dashboard (merchant variant from payment counts; merchant stats endpoint needed from Jiawei). |
 | 1 Jan 2027 | RISK-93 demo checkout built on the mock gateway. Open question for Jiawei: JWT for signed-in merchants on `/api/v1/payments/**` and API key endpoints (RISK-112). |
 | 1 Jan 2027 | RISK-90 … RISK-92 payments list and detail built on an MSW mock of the gateway, ahead of H7. |

@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw'
 import type {
   AssessmentPage,
+  BlocklistEntry,
+  BlocklistEntryRequest,
   ProblemDetail,
   ReviewRequest,
   RiskAssessment,
@@ -9,6 +11,7 @@ import type {
   ValidationProblem,
 } from '@/api/types'
 import { auditEventsFor, createAssessmentFixtures } from './fixtures/assessments'
+import { createBlocklistFixtures } from './fixtures/blocklist'
 import { assessRequest, samePayload, validateRequest } from './riskModel'
 
 // Mock risk engine (contracts/openapi-risk-engine-v1.yaml) for `VITE_USE_MOCKS=true` and tests.
@@ -54,7 +57,14 @@ function compare(a: RiskAssessment, b: RiskAssessment, field: SortField): number
 }
 
 /** Builds handlers over one in-memory store; each call starts from the original fixtures. */
-export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessmentFixtures()) {
+export function createRiskEngineHandlers(
+  store: RiskAssessment[] = createAssessmentFixtures(),
+  blocklist: BlocklistEntry[] = createBlocklistFixtures(),
+) {
+  const blockedIds = () => ({
+    customers: blocklist.filter((e) => e.type === 'CUSTOMER').map((e) => e.value),
+    merchants: blocklist.filter((e) => e.type === 'MERCHANT').map((e) => e.value),
+  })
   const find = (id: string | readonly string[] | undefined) =>
     store.find((assessment) => assessment.assessmentId === id)
 
@@ -79,7 +89,7 @@ export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessm
               'IDEMPOTENCY_CONFLICT',
             )
       }
-      const assessment = assessRequest(assessmentRequest, store)
+      const assessment = assessRequest(assessmentRequest, store, Date.now(), blockedIds())
       store.unshift(assessment)
       return HttpResponse.json(assessment)
     }),
@@ -202,6 +212,51 @@ export function createRiskEngineHandlers(store: RiskAssessment[] = createAssessm
         })),
       }
       return HttpResponse.json(body)
+    }),
+
+    // Blocklist (Should-have, RISK-38). New entries apply to the next assessment scored.
+    http.get('*/api/v1/blocklist', ({ request }) => {
+      const type = new URL(request.url).searchParams.get('type')
+      if (type && type !== 'CUSTOMER' && type !== 'MERCHANT') {
+        return problem(400, 'Bad request', 'type must be CUSTOMER or MERCHANT.')
+      }
+      return HttpResponse.json(blocklist.filter((entry) => !type || entry.type === type))
+    }),
+
+    http.post('*/api/v1/blocklist', async ({ request }) => {
+      const body = ((await request.json().catch(() => null)) ??
+        {}) as Partial<BlocklistEntryRequest>
+      const value = body.value?.trim() ?? ''
+      const errors: Record<string, string> = {}
+      if (body.type !== 'CUSTOMER' && body.type !== 'MERCHANT') {
+        errors.type = 'must be CUSTOMER or MERCHANT'
+      }
+      if (value.length < 1 || value.length > 64) errors.value = 'must be 1 to 64 characters'
+      if ((body.reason?.length ?? 0) > 255) errors.reason = 'must be at most 255 characters'
+      if (Object.keys(errors).length > 0) return validationProblem(errors)
+      if (blocklist.some((entry) => entry.type === body.type && entry.value === value)) {
+        return problem(409, 'Conflict', `${value} is already on the blocklist.`, 'DUPLICATE_ENTRY')
+      }
+      const entry: BlocklistEntry = {
+        id: crypto.randomUUID(),
+        type: body.type as BlocklistEntry['type'],
+        value,
+        reason: body.reason?.trim() || undefined,
+        createdBy: body.createdBy,
+        createdAt: new Date().toISOString(),
+      }
+      blocklist.unshift(entry)
+      return HttpResponse.json(entry, {
+        status: 201,
+        headers: { Location: `/api/v1/blocklist/${entry.id}` },
+      })
+    }),
+
+    http.delete('*/api/v1/blocklist/:entryId', ({ params }) => {
+      const index = blocklist.findIndex((entry) => entry.id === params.entryId)
+      if (index === -1) return problem(404, 'Not found', 'Blocklist entry not found.')
+      blocklist.splice(index, 1)
+      return new HttpResponse(null, { status: 204 })
     }),
   ]
 }

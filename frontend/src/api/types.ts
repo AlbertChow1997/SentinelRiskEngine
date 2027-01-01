@@ -17,6 +17,9 @@ export type ReviewRequest = RiskSchemas['ReviewRequest']
 export type StatsSummary = RiskSchemas['StatsSummary']
 export type ProblemDetail = RiskSchemas['ProblemDetail']
 export type ValidationProblem = RiskSchemas['ValidationProblem']
+export type BlocklistType = RiskSchemas['BlocklistType']
+export type BlocklistEntry = RiskSchemas['BlocklistEntry']
+export type BlocklistEntryRequest = RiskSchemas['BlocklistEntryRequest']
 
 type LlmSchemas = LlmInsights['schemas']
 

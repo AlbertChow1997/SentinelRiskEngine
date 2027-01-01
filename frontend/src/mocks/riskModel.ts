@@ -7,7 +7,16 @@ import { DECLINE_AT, decide } from './fixtures/assessments'
 // fraud model.
 
 /** Pseudonymous IDs the mock treats as blocklisted. The simulator's preset uses the customer. */
-export const MOCK_BLOCKLIST = { customers: ['cust-blocked-001'], merchants: ['merch-blocked-001'] }
+export const MOCK_BLOCKLIST: Blocklist = {
+  customers: ['cust-blocked-001'],
+  merchants: ['merch-blocked-001'],
+}
+
+/** The blocked IDs one assessment is checked against; the blocklist handlers keep it live. */
+export interface Blocklist {
+  customers: readonly string[]
+  merchants: readonly string[]
+}
 
 const AMOUNT_THRESHOLDS: Record<string, number> = { EUR: 5000, GBP: 4300, USD: 5500 }
 const DEFAULT_AMOUNT_THRESHOLD = 5000
@@ -55,6 +64,7 @@ export function assessRequest(
   request: RiskAssessmentRequest,
   store: RiskAssessment[],
   now: number = Date.now(),
+  blocklist: Blocklist = MOCK_BLOCKLIST,
 ): RiskAssessment {
   const at = Date.parse(request.transactionTime)
   const context = customerContext(store, request.customerId, at)
@@ -65,10 +75,10 @@ export function assessRequest(
   const burst = context.paymentsLastHour >= VELOCITY_MAX_PER_HOUR
 
   const ruleHits: RuleHit[] = [
-    ...(MOCK_BLOCKLIST.customers.includes(request.customerId)
+    ...(blocklist.customers.includes(request.customerId)
       ? [rule('BLOCKLISTED_CUSTOMER', 'Customer is on the blocklist', 100, true)]
       : []),
-    ...(MOCK_BLOCKLIST.merchants.includes(request.merchantId)
+    ...(blocklist.merchants.includes(request.merchantId)
       ? [rule('BLOCKLISTED_MERCHANT', 'Merchant is on the blocklist', 100, true)]
       : []),
     ...(request.amount >= threshold
