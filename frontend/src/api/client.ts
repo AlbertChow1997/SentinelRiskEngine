@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from 'openapi-fetch'
+import { bearerTokenMiddleware } from './auth'
 import type { paths as LlmInsightsPaths } from './generated/llm-insights'
 import type { paths as GatewayPaths } from './generated/payment-gateway'
 import type { paths as RiskEnginePaths } from './generated/risk-engine'
@@ -24,11 +25,11 @@ function createApiClient<Paths extends object>() {
   // Look fetch up on every call rather than once at import, so MSW (tests and mock mode) can
   // install its interceptor after this module loads.
   const client = createClient<Paths>({ baseUrl, fetch: (request) => globalThis.fetch(request) })
-  client.use(requestIdMiddleware)
+  client.use(requestIdMiddleware, bearerTokenMiddleware)
   return client
 }
 
-// The bearer token from the signed-in user is added in RISK-124 (login with PKCE).
+// Each request carries the signed-in user's Cognito access token (auth.ts, RISK-124).
 export const riskEngineApi = createApiClient<RiskEnginePaths>()
 export const gatewayApi = createApiClient<GatewayPaths>()
 export const llmInsightsApi = createApiClient<LlmInsightsPaths>()

@@ -13,13 +13,17 @@ describe('site shell', () => {
   })
 
   it('shows the primary navigation in the documented order', () => {
-    renderRoute('/')
+    const { unmount } = renderRoute('/', { roles: null })
+    const labels = () =>
+      within(screen.getByRole('navigation', { name: 'Primary' }))
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    expect(labels()).toEqual(['Product', 'Sample', 'About us', 'Pricing'])
+    unmount()
 
-    const nav = screen.getByRole('navigation', { name: 'Primary' })
-    const labels = within(nav)
-      .getAllByRole('link')
-      .map((link) => link.textContent)
-    expect(labels).toEqual(['Product', 'Sample', 'About us', 'Pricing'])
+    // Signed in, "Dashboard" joins after "Sample".
+    renderRoute('/')
+    expect(labels()).toEqual(['Product', 'Sample', 'Dashboard', 'About us', 'Pricing'])
   })
 
   it('shows the portfolio disclaimer in the footer on every page', () => {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { expectNoAxeViolations } from './a11y.ts'
 
 const BASE = 'http://localhost:4173'
-const routes = ['/', '/sample', '/about', '/pricing', '/does-not-exist']
+const routes = ['/', '/sample', '/about', '/pricing', '/login', '/does-not-exist']
 
 for (const route of routes) {
   test(`${route} has no WCAG A/AA violations`, async ({ page }) => {
@@ -28,4 +28,14 @@ test('mobile menu is keyboard operable and has no violations when open', async (
   await page.keyboard.press('Enter')
   await expect(page.getByRole('navigation', { name: 'Mobile' })).toBeVisible()
   await expectNoAxeViolations(page)
+})
+
+test('a protected page asks for sign-in and returns afterwards', async ({ page }) => {
+  // The preview build has no Cognito settings, so demo sign-in is offered.
+  await page.goto(BASE + '/dashboard')
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard$/)
+  await page.getByRole('radio', { name: /Risk analyst/ }).check()
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole('button', { name: /Account menu for demo-analyst/ })).toBeVisible()
 })

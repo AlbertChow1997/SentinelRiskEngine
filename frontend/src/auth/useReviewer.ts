@@ -1,10 +1,13 @@
-/**
- * The reviewer name sent with a review. DESIGN.md §8 says it comes from the signed-in user,
- * never from something the user types. Until login exists (RISK-124) every review is recorded
- * as this demo analyst; RISK-124 replaces the body with the user's identity from the ID token.
- */
+import { useSession } from './session'
+
+/** Demo-mode analyst; also the fallback name while the session loads. */
 export const DEMO_REVIEWER = 'demo-analyst'
 
+/**
+ * The reviewer recorded with a review: the signed-in user's Cognito username (DESIGN.md §8:
+ * from the identity, never typed in). Review pages are behind sign-in, so a user is present.
+ */
 export function useReviewer(): string {
-  return DEMO_REVIEWER
+  const { session } = useSession()
+  return session.user?.username ?? DEMO_REVIEWER
 }

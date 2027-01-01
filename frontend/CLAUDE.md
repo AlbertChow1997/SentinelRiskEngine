@@ -18,6 +18,8 @@ API layer (RISK-31):
 - `src/mocks/llmHandlers.ts` mocks llm-insights (RISK-128): invocations are derived from the same assessment fixtures (every REVIEW case, one in four of the others), so each insight links to a real assessment; `createInvocationFixtures` covers SUCCESS, INVALID_OUTPUT and ERROR.
 - The fixtures are spread over about 31 hours before an anchor time: tests use the fixed `FIXTURES_NOW`, the browser uses the current time so the dashboard's 24 h and 7 d windows always hold data.
 
+Sign-in (RISK-124): `src/auth/`. `useSession()` gives the session, `signIn` and `signOut`; `RequireAuth` guards routes by role; `renderRoute(path, { roles })` renders signed in (default `analyst` + `developer`) or signed out (`roles: null`). Cognito is used only when the three `VITE_COGNITO_*` variables are set; otherwise demo sign-in.
+
 ## Stack
 
 - React 19, TypeScript strict, Vite, React Router, TanStack Query.

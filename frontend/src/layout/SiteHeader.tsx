@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { useSession } from '@/auth/session'
 import { Button } from '@/components/ui/button'
-import { primaryNav } from '@/lib/navigation'
+import { navFor } from '@/lib/navigation'
+import { AccountMenu } from './AccountMenu'
 import { cn } from '@/lib/utils'
 
 /**
@@ -12,6 +14,14 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = () => setMenuOpen(false)
   const onDark = useLocation().pathname === '/'
+  const navigate = useNavigate()
+  const { session, signOut } = useSession()
+  const user = session.user
+  const nav = navFor(user !== null)
+  const onSignOut = () => {
+    closeMenu()
+    void signOut().then(() => navigate('/'))
+  }
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
@@ -67,7 +77,7 @@ export function SiteHeader() {
 
           <nav aria-label="Primary" className="hidden md:block">
             <ul className="flex items-center gap-1">
-              {primaryNav.map((item) => (
+              {nav.map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} className={navLinkClass}>
                     {item.label}
@@ -78,23 +88,32 @@ export function SiteHeader() {
           </nav>
 
           <div className="ml-auto hidden items-center gap-2 md:flex">
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className={cn(
-                onDark && 'text-hero-muted hover:bg-hero-foreground/10 hover:text-hero-foreground',
-              )}
-            >
-              <Link to="/login">Log in</Link>
-            </Button>
-            <Button
-              asChild
-              size="sm"
-              className={cn(onDark && 'bg-hero-foreground text-hero hover:bg-hero-foreground/90')}
-            >
-              <Link to="/signup">Sign up</Link>
-            </Button>
+            {user ? (
+              <AccountMenu user={user} onSignOut={onSignOut} onDark={onDark} />
+            ) : (
+              <>
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    onDark &&
+                      'text-hero-muted hover:bg-hero-foreground/10 hover:text-hero-foreground',
+                  )}
+                >
+                  <Link to="/login">Log in</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className={cn(
+                    onDark && 'bg-hero-foreground text-hero hover:bg-hero-foreground/90',
+                  )}
+                >
+                  <Link to="/signup">Sign up</Link>
+                </Button>
+              </>
+            )}
           </div>
 
           <button
@@ -122,9 +141,13 @@ export function SiteHeader() {
           >
             <ul className="flex flex-col gap-1 px-4 py-3">
               {[
-                ...primaryNav,
-                { to: '/login', label: 'Log in' },
-                { to: '/signup', label: 'Sign up' },
+                ...nav,
+                ...(user
+                  ? [{ to: '/settings', label: 'Settings' }]
+                  : [
+                      { to: '/login', label: 'Log in' },
+                      { to: '/signup', label: 'Sign up' },
+                    ]),
               ].map((item) => (
                 <li key={item.to}>
                   <NavLink to={item.to} className={navLinkClass} onClick={closeMenu}>
@@ -132,6 +155,17 @@ export function SiteHeader() {
                   </NavLink>
                 </li>
               ))}
+              {user && (
+                <li>
+                  <button
+                    type="button"
+                    className={navLinkClass({ isActive: false })}
+                    onClick={onSignOut}
+                  >
+                    Log out
+                  </button>
+                </li>
+              )}
             </ul>
           </nav>
         )}

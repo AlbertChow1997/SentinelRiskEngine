@@ -37,6 +37,7 @@ Costs are indicative for eu-north-1 (re-checked against the AWS Price List API o
 | D18 | AWS Region | eu-north-1 (project-locked) | Accepted | [0015](adr/0015-staging-region-eu-north-1.md) |
 | D19 | Network between the staging accounts | Cross-account VPC peering (verify first); public + TLS fallback | Accepted, pending spike RISK-166 | [0017](adr/0017-three-account-staging-hosts.md) |
 | D21 | Frontend forms and validation | React Hook Form + Zod | Proposed (Jiajun, RISK-32) | — (`DESIGN.md` §8.1; recorded here) |
+| D22 | Frontend OIDC client and token storage | react-oidc-context + oidc-client-ts, tokens in memory | Proposed (Jiajun, RISK-124) | — (root `CLAUDE.md` §6; recorded here) |
 
 ## ADR index
 
@@ -304,3 +305,15 @@ both ways is overhead with no benefit. The `RISK-<n>` keys stay as backlog IDs i
 
 **Chosen:** React Hook Form + Zod, as `DESIGN.md` §8.1 lists, first used by the transaction simulator (RISK-32): react-hook-form 7.93, zod 4.6, @hookform/resolvers 7.0.
 Proposed until Jiajun approves the RISK-32 PR. **Review:** when the payments UI (RISK-90 … RISK-94) adds its forms.
+
+## D22 — Frontend OIDC client and token storage
+
+| Option | Fit | Learning curve | Cost | Ecosystem / hiring signal | Operational burden |
+|---|---|---|---|---|---|
+| **react-oidc-context + oidc-client-ts**, in-memory user store | Strong: standard Authorization Code + PKCE against any OIDC provider, Cognito included; a React hook and provider; `InMemoryWebStorage` keeps tokens out of `localStorage` | Low–medium | Free; about 20 KB gzip | Certified OIDC client, widely used | Two dependencies. Cognito has no `end_session_endpoint`, so logout calls its `/logout` URL directly |
+| AWS Amplify Auth | Cognito-specific, many features | Medium | Free; a much larger bundle | Strong for AWS shops | Ties the UI to Amplify; stores tokens in `localStorage` by default |
+| Hand-written PKCE flow | Full control | High | No dependency | Weak | Easy to get state, nonce or refresh wrong |
+| Backend-for-frontend with session cookies | Tokens never reach the browser | High | A new service to host | Strong for production | Out of scope for a static S3 + CloudFront site |
+
+**Chosen:** react-oidc-context 3.3 and oidc-client-ts 3.5, as root `CLAUDE.md` §6 names, with tokens in memory: a reload asks the user to sign in again, which Cognito's own session makes a single click. Builds without Cognito settings use demo sign-in (no token). Proposed until Jiajun approves the RISK-124 PR. **Review:** when the Cognito pool exists (H10), and before M5 (silent renew or refresh-token rotation).
+
