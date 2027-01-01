@@ -1,5 +1,6 @@
 import { setupWorker } from 'msw/browser'
 import { createAssessmentFixtures } from './fixtures/assessments'
+import { createGatewayHandlers } from './gatewayHandlers'
 import { createRiskEngineHandlers } from './handlers'
 import { createLlmInsightsHandlers } from './llmHandlers'
 
@@ -10,4 +11,5 @@ const assessments = createAssessmentFixtures(new Date().toISOString())
 export const worker = setupWorker(
   ...createRiskEngineHandlers(assessments),
   ...createLlmInsightsHandlers(assessments, { now: () => Date.now() }),
+  ...createGatewayHandlers(assessments),
 )

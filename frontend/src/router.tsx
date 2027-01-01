@@ -9,6 +9,8 @@ import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AssessmentDetailPage } from '@/pages/product/assessment-detail/AssessmentDetailPage'
 import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
+import { PaymentDetailPage } from '@/pages/product/payments/PaymentDetailPage'
+import { PaymentsPage } from '@/pages/product/payments/PaymentsPage'
 import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
 import { LazySimulatorPage } from '@/pages/product/simulate/LazySimulatorPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
@@ -46,6 +48,8 @@ export const routes: RouteObject[] = [
           { path: 'product/assessments/:assessmentId', element: <AssessmentDetailPage /> },
           { path: 'product/review', element: <ReviewQueuePage /> },
           { path: 'product/simulate', element: <LazySimulatorPage /> },
+          { path: 'product/payments', element: <PaymentsPage /> },
+          { path: 'product/payments/:paymentId', element: <PaymentDetailPage /> },
         ],
       },
       {
