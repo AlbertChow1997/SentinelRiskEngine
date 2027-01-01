@@ -46,7 +46,14 @@ VITE_USE_MOCKS=true npm run dev   # serve /api from the MSW mocks instead of the
 npm run test:e2e             # Playwright: smoke + real-browser axe on the preview build and every story
                              # (run `npm run build && npm run build-storybook` first)
 npm run storybook            # component catalogue on :6006 (axe a11y panel)
+docker build -t sentinel-frontend frontend   # from the repo root; `make up` serves it on :3000
 ```
+
+The container (RISK-37) is for the local stack only: a Node build stage, then unprivileged nginx on
+port 8080 with `nginx/default.conf.template`, which keeps the same `/api` routes as the staging
+origin (`api-proxy.test.ts` checks both templates) and falls back to `index.html` for client routes.
+Upstreams are env vars (`RISK_UPSTREAM`, `GATEWAY_UPSTREAM`, `LLM_UPSTREAM`) resolved per request.
+Staging serves the same build from S3 + CloudFront, not from this image.
 
 ## Conventions
 

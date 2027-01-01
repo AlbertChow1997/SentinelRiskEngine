@@ -1,6 +1,6 @@
 # Sentinel Pay — local stack (skeleton).
 #
-#   make up                      -> risk-engine, postgres and kafka
+#   make up                      -> risk-engine, postgres, kafka and the frontend on :3000
 #   docker compose --profile tools up -d   -> also Kafka UI on :8085
 #
 # Application services (payment-gateway, ml-scorer, ml-feedback, llm-insights,
@@ -40,6 +40,23 @@ services:
     init: true
     mem_limit: 512m
     stop_grace_period: 30s
+
+  frontend:
+    build:
+      context: ./frontend
+      # VITE_ values are compiled into the browser bundle: placeholders only, never a secret.
+      args:
+        VITE_COGNITO_AUTHORITY: ${VITE_COGNITO_AUTHORITY:-}
+        VITE_COGNITO_CLIENT_ID: ${VITE_COGNITO_CLIENT_ID:-}
+        VITE_COGNITO_DOMAIN: ${VITE_COGNITO_DOMAIN:-}
+        VITE_DEMO_MERCHANT_KEY: ${VITE_DEMO_MERCHANT_KEY:-}
+    ports:
+      - "3000:8080"
+    # nginx resolves upstreams per request, so routes to services that are not in this file yet
+    # (payment-gateway, llm-insights) answer 502 instead of stopping the container.
+    depends_on:
+      - risk-engine
+    mem_limit: 64m
 
   kafka:
     image: apache/kafka:4.3.1

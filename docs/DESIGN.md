@@ -1555,8 +1555,8 @@ services:
       risk-engine: { condition: service_started }
 
   frontend:
-    build: ./frontend                       # nginx: /api/v1/payments & /api/v1/ops → payment-gateway:8080, other /api → risk-engine:8081
-    ports: ["3000:80"]
+    build: ./frontend                       # nginx (RISK-37): same /api routes as the staging origin (§8.8.3), SPA fallback
+    ports: ["3000:8080"]                    # unprivileged nginx listens on 8080
     depends_on: [risk-engine, payment-gateway]
 
   kafka-ui:                                 # Could

@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { apiProxy, apiRoutes, type Upstream } from './api-proxy.ts'
 
 // Vitest runs from frontend/ (CI uses it as the working directory too).
-const NGINX_TEMPLATE = resolve(process.cwd(), '..', 'infra', 'nginx', 'default.conf.template')
+const STAGING_TEMPLATE = resolve(process.cwd(), '..', 'infra', 'nginx', 'default.conf.template')
+// The local frontend container (RISK-37) proxies /api the same way.
+const CONTAINER_TEMPLATE = resolve(process.cwd(), 'nginx', 'default.conf.template')
+const NGINX_TEMPLATES = [STAGING_TEMPLATE, CONTAINER_TEMPLATE]
 
 const NGINX_UPSTREAMS: Record<string, Upstream> = {
   RISK_UPSTREAM: 'risk',
@@ -12,20 +15,25 @@ const NGINX_UPSTREAMS: Record<string, Upstream> = {
   LLM_UPSTREAM: 'llm',
 }
 
-/** Reads the staging nginx origin: each /api location and the upstream it proxies to. */
-function nginxRoutes(): Map<string, { upstream: Upstream; path: string }> {
+/**
+ * Reads an nginx template: each /api location and the upstream it proxies to. The staging origin
+ * names upstreams as `${RISK_UPSTREAM}`, the container as `$risk_upstream` (resolved per request).
+ */
+function nginxRoutes(
+  template: string = STAGING_TEMPLATE,
+): Map<string, { upstream: Upstream; path: string }> {
   const routes = new Map<string, { upstream: Upstream; path: string }>()
-  const blocks = readFileSync(NGINX_TEMPLATE, 'utf8')
+  const blocks = readFileSync(template, 'utf8')
     .split(/\n\s*location /)
     .slice(1)
   for (const block of blocks) {
     const location = block.slice(0, block.indexOf('{')).trim()
-    const proxy = /proxy_pass http:\/\/\$\{(\w+)\}([^;]*);/.exec(block)
+    const proxy = /proxy_pass http:\/\/\$\{?(\w+)\}?([^;]*);/.exec(block)
     if (!proxy || !location.includes('/api')) continue
     const key = location.startsWith('= ')
       ? location.slice(2)
       : (/\(([a-z|-]+)\)/.exec(location)?.[1] ?? location)
-    routes.set(key, { upstream: NGINX_UPSTREAMS[proxy[1]], path: proxy[2] })
+    routes.set(key, { upstream: NGINX_UPSTREAMS[proxy[1].toUpperCase()], path: proxy[2] })
   }
   return routes
 }
@@ -35,8 +43,8 @@ function routeFor(url: string) {
 }
 
 describe('local API proxy', () => {
-  it('routes exactly the same path groups to the same services as the staging nginx origin', () => {
-    const nginx = nginxRoutes()
+  it.each(NGINX_TEMPLATES)('routes the same path groups to the same services as %s', (template) => {
+    const nginx = nginxRoutes(template)
     const local = new Map(
       apiRoutes.map((route) => [
         route.rewrite ? '/api/health' : (/\(([a-z|-]+)\)/.exec(route.pattern)?.[1] ?? ''),
@@ -48,7 +56,9 @@ describe('local API proxy', () => {
   })
 
   it('rewrites /api/health to the actuator path nginx uses', () => {
-    expect(nginxRoutes().get('/api/health')?.path).toBe('/actuator/health')
+    for (const template of NGINX_TEMPLATES) {
+      expect(nginxRoutes(template).get('/api/health')?.path).toBe('/actuator/health')
+    }
     const rewrite = apiProxy({})['^/api/health(\\?|$)'].rewrite
     expect(rewrite?.('/api/health')).toBe('/actuator/health')
   })
