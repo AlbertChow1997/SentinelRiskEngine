@@ -14,6 +14,7 @@ export const roleLabel: Record<Role, string> = {
 /** Who may open which area. Admin can open everything. */
 export const ANALYST_ROLES: readonly Role[] = ['analyst', 'admin']
 export const DEVELOPER_ROLES: readonly Role[] = ['developer', 'admin']
+export const MERCHANT_ROLES: readonly Role[] = ['merchant', 'admin']
 
 /** Reads `cognito:groups` from token claims, keeping only the roles this app knows. */
 export function rolesFromClaims(claims: Record<string, unknown>): Role[] {

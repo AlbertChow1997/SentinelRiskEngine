@@ -1,6 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { RequireAuth } from '@/auth/RequireAuth'
-import { ANALYST_ROLES, DEVELOPER_ROLES } from '@/auth/roles'
+import { ANALYST_ROLES, DEVELOPER_ROLES, MERCHANT_ROLES } from '@/auth/roles'
 import { SiteLayout } from '@/layout/SiteLayout'
 import { AuthCallbackPage } from '@/pages/auth/AuthCallbackPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -9,6 +9,7 @@ import { HomePage } from '@/pages/home/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AssessmentDetailPage } from '@/pages/product/assessment-detail/AssessmentDetailPage'
 import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
+import { LazyCheckoutPage } from '@/pages/product/checkout/LazyCheckoutPage'
 import { PaymentDetailPage } from '@/pages/product/payments/PaymentDetailPage'
 import { PaymentsPage } from '@/pages/product/payments/PaymentsPage'
 import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
@@ -51,6 +52,10 @@ export const routes: RouteObject[] = [
           { path: 'product/payments', element: <PaymentsPage /> },
           { path: 'product/payments/:paymentId', element: <PaymentDetailPage /> },
         ],
+      },
+      {
+        element: <RequireAuth roles={MERCHANT_ROLES} />,
+        children: [{ path: 'product/checkout', element: <LazyCheckoutPage /> }],
       },
       {
         // Never in the public navigation.
