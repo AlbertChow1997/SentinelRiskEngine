@@ -7,6 +7,8 @@ import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
 import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
 import { LazySimulatorPage } from '@/pages/product/simulate/LazySimulatorPage'
 import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { InvocationDetailPage } from '@/pages/internal/llm/InvocationDetailPage'
+import { LlmConsolePage } from '@/pages/internal/llm/LlmConsolePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { RouteErrorPage } from '@/pages/RouteErrorPage'
 
@@ -27,6 +29,9 @@ export const routes: RouteObject[] = [
       { path: 'product/review', element: <ReviewQueuePage /> },
       { path: 'product/simulate', element: <LazySimulatorPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
+      // Developer / admin only once login exists (RISK-124); never in the public navigation.
+      { path: 'internal/llm', element: <LlmConsolePage /> },
+      { path: 'internal/llm/invocations/:invocationId', element: <InvocationDetailPage /> },
       { path: 'login', element: <PlaceholderPage title="Log in" ticket="RISK-124" /> },
       { path: 'signup', element: <PlaceholderPage title="Sign up" ticket="RISK-124" /> },
       { path: '*', element: <NotFoundPage /> },

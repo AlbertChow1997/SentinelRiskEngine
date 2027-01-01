@@ -30,3 +30,23 @@ export function formatCount(value: number): string {
 export function formatPercent(share: number): string {
   return new Intl.NumberFormat(LOCALE, { style: 'percent', maximumFractionDigits: 1 }).format(share)
 }
+
+/**
+ * An estimated LLM cost in US dollars. Single calls cost fractions of a cent, so small values
+ * keep up to four significant digits: 0.000693 → "US$0.000693", 1.5 → "US$1.50".
+ */
+export function formatUsd(usd: number): string {
+  return new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency: 'USD',
+    ...(usd !== 0 && Math.abs(usd) < 1
+      ? { maximumSignificantDigits: 3 }
+      : { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  }).format(usd)
+}
+
+/** A latency: milliseconds below one second, seconds with one decimal above: 850 ms · 2.4 s. */
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)} ms`
+  return `${new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 }).format(ms / 1000)} s`
+}

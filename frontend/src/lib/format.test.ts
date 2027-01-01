@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatCount, formatDateTime, formatMoney, formatPercent } from './format'
+import {
+  formatCount,
+  formatDateTime,
+  formatDuration,
+  formatMoney,
+  formatPercent,
+  formatUsd,
+} from './format'
 
 describe('formatMoney', () => {
   it('uses the transaction currency', () => {
@@ -32,5 +39,22 @@ describe('formatPercent', () => {
     expect(formatPercent(0.237)).toBe('23.7%')
     expect(formatPercent(0.5)).toBe('50%')
     expect(formatPercent(1 / 3)).toBe('33.3%')
+  })
+})
+
+describe('formatUsd', () => {
+  it('keeps fractions of a cent readable', () => {
+    expect(formatUsd(0.000693)).toBe('US$0.000693')
+    expect(formatUsd(0.0123456)).toBe('US$0.0123')
+    expect(formatUsd(1.5)).toBe('US$1.50')
+    expect(formatUsd(0)).toBe('US$0.00')
+  })
+})
+
+describe('formatDuration', () => {
+  it('switches from milliseconds to seconds at one second', () => {
+    expect(formatDuration(850)).toBe('850 ms')
+    expect(formatDuration(2400)).toBe('2.4 s')
+    expect(formatDuration(10_000)).toBe('10 s')
   })
 })

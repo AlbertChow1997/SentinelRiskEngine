@@ -128,7 +128,7 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | To do |
 | RISK-127 | Sleeping-environment banner; Playwright smoke suite | M3 | To do |
 | RISK-128 | AI summary panel with feedback on the assessment detail and in the review dialog; MSW mock of llm-insights | M4 | In review |
-| RISK-129 | LLM Console: overview, invocations table, invocation detail | M4 | To do |
+| RISK-129 | LLM Console at `/internal/llm`: overview, filtered invocations table, invocation detail (prompt and response side by side) | M4 | In review |
 | RISK-162 | Accessibility (WCAG 2.1 AA) and cross-browser pass | M5 | To do |
 | RISK-168 | Staging host A (gateway) in Jiajun's own AWS account: confirm Region and plan, state bucket and budgets, `envs/staging-gateway` (network, host, ECS cluster, scheduler, OIDC deploy role), peering, Kafka service, gateway service, runbook (ADR-0017) | M1 (account, spike) · M2 (services) | To do |
 
@@ -198,6 +198,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 23 Nov 2026 | First apply: bootstrap (state bucket, budget alerts) done; staging stopped at 55/64 because the Free plan refuses t4g.medium. Host set to t4g.small for M0 (ADR-0016); the full stack needs the Paid plan or an x86 type before M1 (RISK-108). |
 | 23 Nov 2026 | RISK-106 re-lands the RISK-103 ECS platform from `main` with the #30 review fixes; #29's foundation fixes go first in a separate PR. Development schedule set to every day 19:00-02:00 Europe/Dublin; RISK-117 (#80, M5) restores the daytime demo window. |
 | 23 Nov 2026 | AWS project is locked to eu-north-1: staging moves there (ADR-0015, RISK-107). Project is on the Free plan with a USD 100 credit; Bedrock cross-Region access and DLM snapshots are open (RISK-108). RISK-103 code found stranded off `main` (RISK-106). |
+| 1 Jan 2027 | RISK-129 LLM Console built on the same mock: overview from the stats endpoint, filtered invocations table, invocation detail. |
 | 1 Jan 2027 | RISK-128 AI summary panel built on the MSW mock of llm-insights (all five endpoints), ahead of H11, so the frontend for M4 no longer waits on the service. |
 | 16 Nov 2026 | Owner confirmed PostgreSQL 18 across environments; corrected Compose volume layout and major-version policy. RISK-11 M0 backend scaffold implemented and validated (9 tests, Java 21 ARM64 image); awaiting teammate review. Spring Boot 4.1.2 / Java 21 recorded in ADR-0008; Q18 closed. RISK-12 remains the follow-up CI ticket. |
 
