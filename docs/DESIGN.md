@@ -908,6 +908,7 @@ frontend/src/
 └── main.tsx
 ```
 
+- Mock inventory: `frontend/src/mocks/README.md` lists every mocked operation with its behaviour, what the frontend relies on, and how to switch to the real service; a test keeps it in step with `contracts/`.
 - Dev: `VITE_USE_MOCKS=true` turns on MSW; Vite `server.proxy` sends `/api` and `/actuator` to `http://localhost:8081` (no CORS needed).
 - Docker: multi-stage build → nginx serves static files and proxies `/api` to `risk-engine:8081`.
 
