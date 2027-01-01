@@ -3,6 +3,7 @@ import { ApiError, isConflict } from '@/api/errors'
 import { useReviewAssessment } from '@/api/hooks/useReviewAssessment'
 import type { ReviewRequest, RiskAssessment } from '@/api/types'
 import { useReviewer } from '@/auth/useReviewer'
+import { InsightPanel } from '@/components/insights/InsightPanel'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -86,6 +87,8 @@ function ReviewForm({
         risk score {assessment.riskScore}. Your decision is final and is recorded in the audit
         trail.
       </DialogDescription>
+
+      {!conflict && <InsightPanel assessmentId={assessment.assessmentId} compact />}
 
       {conflict ? (
         <>

@@ -14,7 +14,7 @@ import { assessRequest, samePayload, validateRequest } from './riskModel'
 // Mock risk engine (contracts/openapi-risk-engine-v1.yaml) for `VITE_USE_MOCKS=true` and tests.
 // Handlers follow the contract's behaviour: paging, filters, sort, 404 and 409 Problem Details,
 // and new assessments scored by `riskModel.ts` (validation, idempotent replay, conflicts).
-// Gateway and LLM insights handlers are added with their pages (RISK-90, RISK-128).
+// LLM insights handlers live in llmHandlers.ts; gateway handlers follow with RISK-90.
 
 const SORT_FIELDS = ['assessedAt', 'riskScore', 'amount'] as const
 type SortField = (typeof SORT_FIELDS)[number]

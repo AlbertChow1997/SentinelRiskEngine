@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { RiskAssessment } from '@/api/types'
 import { DEMO_REVIEWER } from '@/auth/useReviewer'
@@ -8,7 +9,7 @@ import { expectNoAxeViolations } from '@/test/axe'
 import { startMockServer } from '@/test/mockServer'
 import { renderRoute } from '@/test/renderRoute'
 
-startMockServer()
+const server = startMockServer()
 
 const fixtures = createAssessmentFixtures()
 
@@ -125,5 +126,22 @@ describe('AssessmentDetailPage review actions', () => {
     expect(within(review).getByText('Decline')).toBeInTheDocument()
     const audit = screen.getByRole('region', { name: 'Audit trail' })
     expect(await within(audit).findByText('Reviewed')).toBeInTheDocument()
+  })
+
+  it("shows the AI case summary next to the engine's own evidence", async () => {
+    await open(fixture((x) => x.decision === 'REVIEW'))
+    expect(await screen.findByRole('region', { name: 'AI case summary' })).toHaveTextContent(
+      'AI-generated, advisory',
+    )
+  })
+
+  it('still shows the assessment when the LLM service is down', async () => {
+    server.use(http.get('*/api/v1/insights/:id', () => HttpResponse.error()))
+    const a = fixture((x) => x.ruleHits.length > 0)
+    await open(a)
+    expect(screen.getByRole('region', { name: 'Rule hits' })).toBeInTheDocument()
+    expect(
+      await screen.findByText(/The AI summary is unavailable/, {}, { timeout: 3000 }),
+    ).toBeInTheDocument()
   })
 })
