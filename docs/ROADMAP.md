@@ -126,8 +126,8 @@ IDs from 100 upwards cover the new scope. A new item takes the next free number.
 | RISK-94 | Cross-links and dashboard payment KPIs (`DESIGN.md` §8.7) | M2 | To do |
 | RISK-123 | `/pricing` (tiers, fee calculator, FAQ) and `/about` | M3 | To do |
 | RISK-124 | Login and sign-up with PKCE, protected routes, `returnTo`, avatar menu; demo sign-in until the Cognito pool exists (H10) | M3 | In review |
-| RISK-125 | `/product`: merchant area (payments, API keys) and analyst area (review queue) | M3 | To do |
-| RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | To do |
+| RISK-125 | `/product`: merchant area (payments, API keys) and analyst area (review queue) | M3 | In review (API keys wait on RISK-112) |
+| RISK-126 | Role-based `/dashboard`: merchant and analytics variants | M3 | In review |
 | RISK-127 | Sleeping-environment banner; Playwright smoke suite | M3 | To do |
 | RISK-128 | AI summary panel with feedback on the assessment detail and in the review dialog; MSW mock of llm-insights | M4 | In review |
 | RISK-129 | LLM Console at `/internal/llm`: overview, filtered invocations table, invocation detail (prompt and response side by side) | M4 | In review |
@@ -200,6 +200,7 @@ RISK-144 ← RISK-82; RISK-128/129 ← RISK-145.
 | 23 Nov 2026 | First apply: bootstrap (state bucket, budget alerts) done; staging stopped at 55/64 because the Free plan refuses t4g.medium. Host set to t4g.small for M0 (ADR-0016); the full stack needs the Paid plan or an x86 type before M1 (RISK-108). |
 | 23 Nov 2026 | RISK-106 re-lands the RISK-103 ECS platform from `main` with the #30 review fixes; #29's foundation fixes go first in a separate PR. Development schedule set to every day 19:00-02:00 Europe/Dublin; RISK-117 (#80, M5) restores the daytime demo window. |
 | 23 Nov 2026 | AWS project is locked to eu-north-1: staging moves there (ADR-0015, RISK-107). Project is on the Free plan with a USD 100 credit; Bedrock cross-Region access and DLM snapshots are open (RISK-108). RISK-103 code found stranded off `main` (RISK-106). |
+| 1 Jan 2027 | RISK-125/126 product home by role and role-based dashboard (merchant variant from payment counts; merchant stats endpoint needed from Jiawei). |
 | 1 Jan 2027 | RISK-93 demo checkout built on the mock gateway. Open question for Jiawei: JWT for signed-in merchants on `/api/v1/payments/**` and API key endpoints (RISK-112). |
 | 1 Jan 2027 | RISK-90 … RISK-92 payments list and detail built on an MSW mock of the gateway, ahead of H7. |
 | 1 Jan 2027 | RISK-124 sign-in built: Cognito PKCE when configured, demo sign-in by role otherwise; role guards on the app pages and the LLM Console. Needs H10 (pool, app client, test users) to try against Cognito. |

@@ -35,7 +35,9 @@ const APPROVED: readonly PaymentStatus[] = [
   'PARTIALLY_REFUNDED',
   'REFUNDED',
 ]
-export const MOCK_MERCHANT = 'merch-demo'
+// The signed-in demo merchant owns the fixtures of merch-001, so its pages have data.
+export const MOCK_MERCHANT = 'merch-001'
+const MERCHANT_CREATED_AT = '2026-11-20T10:00:00Z'
 
 function problem(status: number, title: string, detail: string, code?: string) {
   const body: GatewayProblem = { type: 'about:blank', title, status, detail, code }
@@ -74,6 +76,7 @@ export function createGatewayHandlers(assessments: RiskAssessment[] = createAsse
   /** Idempotency-Key → the request body and the response it produced. */
   const replays = new Map<string, { body: string; status: number; payload: unknown }>()
   let sequence = 0
+  let provisioned = false
   const find = (id: unknown) => store.find((p) => p.id === id)
 
   const withIdempotency = async (
@@ -187,6 +190,16 @@ export function createGatewayHandlers(assessments: RiskAssessment[] = createAsse
         pendingRiskReview: byStatus.PENDING_RISK_REVIEW ?? 0,
       }
       return HttpResponse.json(stats)
+    }),
+
+    // First login of a merchant: idempotent on the JWT sub (201 once, then 200).
+    http.post('*/api/v1/merchants/me', () => {
+      const status = provisioned ? 200 : 201
+      provisioned = true
+      return HttpResponse.json(
+        { merchantId: MOCK_MERCHANT, createdAt: MERCHANT_CREATED_AT },
+        { status },
+      )
     }),
 
     // Merchant endpoints used by the demo checkout, scoped to the demo merchant.

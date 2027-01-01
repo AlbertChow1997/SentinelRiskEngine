@@ -8,9 +8,14 @@ import type { CreatePaymentRequest, CreateRefundRequest } from '@/api/types'
 // VITE_DEMO_MERCHANT_KEY. Anything in a VITE_ variable ships to the browser, so it must never be
 // a real key. Every write carries an Idempotency-Key the caller chooses.
 
-function merchantHeaders(idempotencyKey: string) {
+/** The demo merchant's test key, when this build has one. */
+export function demoMerchantKeyHeader(): Record<string, string> {
   const apiKey = import.meta.env.VITE_DEMO_MERCHANT_KEY
-  return { 'Idempotency-Key': idempotencyKey, ...(apiKey ? { 'X-API-Key': apiKey } : {}) }
+  return apiKey ? { 'X-API-Key': apiKey } : {}
+}
+
+function merchantHeaders(idempotencyKey: string) {
+  return { 'Idempotency-Key': idempotencyKey, ...demoMerchantKeyHeader() }
 }
 
 export function newIdempotencyKey(): string {

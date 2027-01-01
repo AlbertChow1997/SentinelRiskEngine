@@ -10,11 +10,12 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AssessmentDetailPage } from '@/pages/product/assessment-detail/AssessmentDetailPage'
 import { AssessmentsPage } from '@/pages/product/assessments/AssessmentsPage'
 import { LazyCheckoutPage } from '@/pages/product/checkout/LazyCheckoutPage'
+import { ProductPage } from '@/pages/product/home/ProductPage'
 import { PaymentDetailPage } from '@/pages/product/payments/PaymentDetailPage'
 import { PaymentsPage } from '@/pages/product/payments/PaymentsPage'
 import { ReviewQueuePage } from '@/pages/product/review/ReviewQueuePage'
 import { LazySimulatorPage } from '@/pages/product/simulate/LazySimulatorPage'
-import { DashboardPage } from '@/pages/dashboard/DashboardPage'
+import { DashboardRoute } from '@/pages/dashboard/DashboardRoute'
 import { InvocationDetailPage } from '@/pages/internal/llm/InvocationDetailPage'
 import { LlmConsolePage } from '@/pages/internal/llm/LlmConsolePage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
@@ -37,8 +38,8 @@ export const routes: RouteObject[] = [
         // Any signed-in user (root CLAUDE.md §5.2).
         element: <RequireAuth />,
         children: [
-          { path: 'product', element: <PlaceholderPage title="Product" ticket="RISK-125" /> },
-          { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'product', element: <ProductPage /> },
+          { path: 'dashboard', element: <DashboardRoute /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
       },

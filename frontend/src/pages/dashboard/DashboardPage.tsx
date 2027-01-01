@@ -17,7 +17,7 @@ import { DEFAULT_RANGE, parseRange, rangeLabel, STATS_RANGES, type StatsWindow }
 
 /**
  * Analyst dashboard (RISK-36): how the risk engine decided in a period, to judge whether the
- * rules need tuning. The merchant variant and role switching follow with login (RISK-126).
+ * rules need tuning. DashboardRoute shows it to analysts and admins (RISK-126).
  */
 export function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams()

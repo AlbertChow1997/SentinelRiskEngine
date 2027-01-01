@@ -36,7 +36,9 @@ describe('CheckoutPage', () => {
     const { container } = await openCheckout()
 
     await user.click(screen.getByRole('button', { name: 'Pay' }))
-    expect(await within(result()).findByText('Captured', { selector: '[data-slot=badge]' })).toBeInTheDocument()
+    expect(
+      await within(result()).findByText('Captured', { selector: '[data-slot=badge]' }),
+    ).toBeInTheDocument()
     const paymentId = within(result()).getByText(/^pay_/).textContent
 
     await user.click(screen.getByRole('button', { name: 'Send again with the same key' }))
@@ -51,14 +53,20 @@ describe('CheckoutPage', () => {
 
     await user.click(screen.getByRole('radio', { name: /Authorise only/ }))
     await user.click(screen.getByRole('button', { name: 'Pay' }))
-    expect(await within(result()).findByText('Authorised', { selector: '[data-slot=badge]' })).toBeInTheDocument()
+    expect(
+      await within(result()).findByText('Authorised', { selector: '[data-slot=badge]' }),
+    ).toBeInTheDocument()
     expect(within(result()).getByRole('button', { name: 'Refund' })).toBeDisabled()
 
     await user.click(within(result()).getByRole('button', { name: 'Capture' }))
-    expect(await within(result()).findByText('Captured', { selector: '[data-slot=badge]' })).toBeInTheDocument()
+    expect(
+      await within(result()).findByText('Captured', { selector: '[data-slot=badge]' }),
+    ).toBeInTheDocument()
 
     await user.click(within(result()).getByRole('button', { name: 'Refund' }))
-    expect(await within(result()).findByText('Refunded', { selector: '[data-slot=badge]' })).toBeInTheDocument()
+    expect(
+      await within(result()).findByText('Refunded', { selector: '[data-slot=badge]' }),
+    ).toBeInTheDocument()
   })
 
   it('shows why the acquirer declined a test card', async () => {

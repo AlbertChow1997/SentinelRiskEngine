@@ -58,7 +58,7 @@ describe('route guards', () => {
     await screen.findByRole('heading', { name: 'Create your account' })
     expect(screen.getAllByRole('radio')).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Create demo account' }))
-    expect(await screen.findByRole('heading', { name: 'Product' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome, demo-merchant' })).toBeInTheDocument()
   })
 })
 
