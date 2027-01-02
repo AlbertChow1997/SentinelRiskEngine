@@ -5,6 +5,7 @@ import { isNotFound } from '@/api/errors'
 import { useAssessment, useAuditEvents } from '@/api/hooks/useAssessment'
 import type { AuditEvent, MlFactor, RiskAssessment, RuleHit } from '@/api/types'
 import { DecisionChip } from '@/components/risk/DecisionChip'
+import { InsightPanel } from '@/components/insights/InsightPanel'
 import { ReviewActions } from '@/components/risk/ReviewActions'
 import { ScoreBadge } from '@/components/risk/ScoreBadge'
 import { Badge } from '@/components/ui/badge'
@@ -128,6 +129,8 @@ function AssessmentDetail({ assessment: a }: { assessment: RiskAssessment }) {
           )}
         </Panel>
       </div>
+
+      <InsightPanel assessmentId={a.assessmentId} className="mt-6" />
 
       <Panel title="Rule hits" className="mt-6">
         <RuleHits hits={a.ruleHits} />

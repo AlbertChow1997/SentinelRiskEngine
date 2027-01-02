@@ -1,5 +1,6 @@
 // Short names for the generated contract schemas. Aliases only: never redeclare a contract shape.
 import type { components as RiskEngine } from './generated/risk-engine'
+import type { components as LlmInsights } from './generated/llm-insights'
 
 type RiskSchemas = RiskEngine['schemas']
 
@@ -15,3 +16,17 @@ export type ReviewRequest = RiskSchemas['ReviewRequest']
 export type StatsSummary = RiskSchemas['StatsSummary']
 export type ProblemDetail = RiskSchemas['ProblemDetail']
 export type ValidationProblem = RiskSchemas['ValidationProblem']
+
+type LlmSchemas = LlmInsights['schemas']
+
+export type Insight = LlmSchemas['Insight']
+export type InsightOutput = LlmSchemas['InsightOutput']
+export type SuggestedAction = InsightOutput['suggestedAction']
+export type InsightConfidence = InsightOutput['confidence']
+export type InvocationStatus = LlmSchemas['InvocationStatus']
+export type InvocationSummary = LlmSchemas['InvocationSummary']
+export type InvocationPage = LlmSchemas['InvocationPage']
+export type InvocationDetail = LlmSchemas['InvocationDetail']
+export type InvocationStats = LlmSchemas['InvocationStats']
+export type FeedbackRequest = LlmSchemas['FeedbackRequest']
+export type Feedback = LlmSchemas['Feedback']

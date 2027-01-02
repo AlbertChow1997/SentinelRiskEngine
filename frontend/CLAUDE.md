@@ -15,6 +15,7 @@ API layer (RISK-31):
 - `src/api/client.ts` holds one `openapi-fetch` client per service (same origin, `X-Request-Id` on every call); `src/api/types.ts` gives short names to the generated schemas.
 - `openapi-typescript` 7 declares a TypeScript 5 peer. `package.json` `overrides` lets it use our TypeScript 6; generation and the drift test prove it works. Remove the override once a release supports TypeScript 6.
 - `src/mocks/` is the MSW mock risk engine: about 50 seeded fixtures and handlers that page, filter, sort and answer 404/409 like the contract. Tests call `startMockServer()` from `src/test/mockServer.ts`.
+- `src/mocks/llmHandlers.ts` mocks llm-insights (RISK-128): invocations are derived from the same assessment fixtures (every REVIEW case, one in four of the others), so each insight links to a real assessment; `createInvocationFixtures` covers SUCCESS, INVALID_OUTPUT and ERROR.
 - The fixtures are spread over about 31 hours before an anchor time: tests use the fixed `FIXTURES_NOW`, the browser uses the current time so the dashboard's 24 h and 7 d windows always hold data.
 
 ## Stack
